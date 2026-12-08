@@ -265,8 +265,10 @@ def update_source(
     app_id: str = Form(""),
     api_secret: str = Form(""),
     countries: str = Form(""),
+    country: str = Form(""),
+    location: str = Form(""),
     query: str = Form(""),
-    max_pages: int = Form(1),
+    max_pages: int | None = Form(None),
     db: Session = Depends(_db),
 ):
     secret_key = request.app.state.settings.app_secret_key
@@ -279,11 +281,16 @@ def update_source(
         cfg["app_id"] = app_id.strip()
         cfg["countries"] = countries.strip() or "us,gb,de,ca"
         cfg["query"] = query.strip() or "software engineer"
-        cfg["max_pages"] = max(1, min(3, max_pages))
+        cfg["max_pages"] = max(1, min(3, max_pages or 1))
     elif source_key == "jsearch":
-        cfg["query"] = query.strip() or "software engineer remote"
-        cfg["max_pages"] = max(1, min(3, max_pages))
-    elif source_key in {"arbeitnow", "themuse"}:
+        cfg["query"] = query.strip() or "QA engineer in Bangladesh, Quality Assurance remote"
+        cfg["country"] = country.strip().lower()[:5]
+        cfg["max_pages"] = max(1, min(3, max_pages or 1))
+    elif source_key == "serpapi":
+        cfg["query"] = query.strip() or "QA engineer, SQA engineer"
+        cfg["location"] = location.strip() or "Bangladesh"
+        cfg["gl"] = (country.strip() or "bd").lower()[:5]
+    elif source_key in {"arbeitnow", "themuse"} and max_pages is not None:
         cfg["max_pages"] = max(1, min(3, max_pages))
     row.config_json = cfg
     if api_secret.strip():

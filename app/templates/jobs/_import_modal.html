@@ -5,6 +5,10 @@
       <button type="button" class="btn btn-ghost btn-sm" onclick="closeOverlays()">✕</button>
     </div>
 
+    <div style="background:var(--accent-soft);color:var(--accent-text);padding:8px 11px;border-radius:8px;font-size:12.5px;margin-bottom:12px;">
+      <strong>Using BDJobs or LinkedIn?</strong> Drag the 1-click <strong>Send to Applify</strong> bookmarklet from <a href="/settings" style="text-decoration:underline;font-weight:600;">Connections &amp; Settings</a> to capture any listing straight from your browser tab.
+    </div>
+
     <form hx-post="/jobs/import-url" hx-target="#modal-root" hx-swap="innerHTML" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
       <div class="field" style="margin-bottom:8px;">
         <label>Fetch from Job URL (company careers, Greenhouse, Lever, etc.)</label>

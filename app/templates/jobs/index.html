@@ -53,9 +53,11 @@
 
       <select id="source-select" class="input" name="source">
         <option value="">All Sources ({{ category_counts.get('All', 0) }})</option>
-        {% if source_counts.get('manual', 0) > 0 or source == 'manual' %}
-        <option value="manual" {% if source == 'manual' %}selected{% endif %}>Manual Import ({{ source_counts.get('manual', 0) }})</option>
-        {% endif %}
+        {% for cap_key, cap_label in [('bdjobs', 'BDJobs (Captured)'), ('linkedin', 'LinkedIn (Captured)'), ('manual', 'Manual Import')] %}
+          {% if source_counts.get(cap_key, 0) > 0 or source == cap_key %}
+          <option value="{{ cap_key }}" {% if source == cap_key %}selected{% endif %}>{{ cap_label }} ({{ source_counts.get(cap_key, 0) }})</option>
+          {% endif %}
+        {% endfor %}
         {% for s in sources %}
         {% set sc = source_counts.get(s.source_key, 0) %}
         <option value="{{ s.source_key }}" {% if source == s.source_key %}selected{% endif %}>
@@ -165,5 +167,10 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") hideSuggest();
 });
+{% if open_job_id %}
+window.addEventListener("DOMContentLoaded", function () {
+  htmx.ajax("GET", "/jobs/{{ open_job_id }}/drawer", { target: "#drawer-root", swap: "innerHTML" });
+});
+{% endif %}
 </script>
 {% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Capture Job — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+      <span class="badge badge-accent">Captured from {{ source_label | upper }}</span>
+      <span class="badge">{{ category }}</span>
+    </div>
+    <h1 class="page-title">Save Captured Job</h1>
+    <p class="page-subtitle">Review the details grabbed from the page, then save to immediately open the 1-Click AI Tailor &amp; Apply drawer.</p>
+  </div>
+  <a class="btn" href="/jobs">← Jobs Feed</a>
+</div>
+
+<div class="card" style="max-width:780px;">
+  <form method="post" action="/jobs/capture">
+    <input type="hidden" name="source_label" value="{{ source_label }}">
+    <div class="grid-2">
+      <div class="field">
+        <label>Job Title *</label>
+        <input class="input" name="title" value="{{ title }}" required>
+      </div>
+      <div class="field">
+        <label>Company</label>
+        <input class="input" name="company" value="{{ company }}" placeholder="Company name">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Category</label>
+        <select class="input" name="category">
+          {% for cat in categories %}
+          <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Location</label>
+        <input class="input" name="location" value="{{ location }}">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Apply URL</label>
+        <input class="input" name="apply_url" value="{{ apply_url }}">
+      </div>
+      <div class="field">
+        <label>Apply Email (auto-detected if present)</label>
+        <input class="input" name="apply_email" value="{{ apply_email }}" placeholder="optional">
+      </div>
+    </div>
+    <div class="field">
+      <label>Job Description</label>
+      <textarea class="input" name="description" rows="9">{{ description }}</textarea>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+        <input type="checkbox" name="is_remote" {% if is_remote %}checked{% endif %}> Remote role
+      </label>
+      <button type="submit" class="btn btn-primary">Save &amp; Open Tailor Drawer →</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

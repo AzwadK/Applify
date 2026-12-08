@@ -20,6 +20,7 @@
       <div class="alert-error">{{ error }}</div>
       {% endif %}
       <form method="post" action="/login">
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
         <div class="field">
           <label for="password">Password</label>
           <input class="input" id="password" name="password" type="password" required autofocus>

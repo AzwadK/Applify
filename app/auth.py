@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
@@ -60,7 +62,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
         elif is_authenticated(request):
             return await call_next(request)
         else:
-            target = "/login"
+            if path == "/jobs/capture":
+                full_next = path + (f"?{request.url.query}" if request.url.query else "")
+                target = f"/login?next={quote(full_next, safe='')}"
+            else:
+                target = "/login"
 
         if request.headers.get("HX-Request") == "true":
             return HTMLResponse(status_code=401, content="", headers={"HX-Redirect": target})

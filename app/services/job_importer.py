@@ -77,6 +77,7 @@ def create_manual_job(
     is_remote: bool = True,
     category: str | None = None,
     apply_email: str | None = None,
+    source: str = "manual",
 ) -> JobListing:
     clean_desc = sanitize_description(description)
     clean_title = title.strip()[:300] or "Untitled Role"
@@ -85,9 +86,10 @@ def create_manual_job(
     clean_url = sanitize_url(raw_url)
     detected_email = ((apply_email or "").strip() or extract_apply_email(clean_desc, raw_url) or "")[:255] or None
     resolved_cat = category.strip() if category and category.strip() else normalize_category("", clean_title, [])
+    clean_source = re.sub(r"[^a-z0-9_-]+", "", (source or "manual").lower())[:32] or "manual"
     row = JobListing(
-        source="manual",
-        external_id=f"manual-{uuid4().hex[:12]}",
+        source=clean_source,
+        external_id=f"{clean_source}-{uuid4().hex[:12]}",
         canonical_key=build_canonical_key(clean_company, clean_title),
         alternate_sources_json=[],
         title=clean_title,
@@ -95,7 +97,7 @@ def create_manual_job(
         location=(location.strip() or ("Remote" if is_remote else "Not specified"))[:200],
         is_remote=is_remote,
         category=resolved_cat,
-        tags_json=["Manual"],
+        tags_json=[clean_source.title()],
         description_text=clean_desc,
         apply_url=clean_url,
         apply_email=detected_email,

@@ -1,13 +1,16 @@
 import re
 
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import String, case, cast, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import AIProviderConfig, Application, CVProfile, JobListing, JobSourceConfig
-from app.services.categories import CATEGORIES, recategorize_all_jobs
+from app.services.categories import CATEGORIES, normalize_category, recategorize_all_jobs
 from app.services.job_importer import create_manual_job, import_job_from_url
+from app.services.job_sources import extract_apply_email, sanitize_url
 from app.services.job_sync import sync_all_sources
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -15,8 +18,9 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 PAGE_SIZE = 30
 
 _SEARCH_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "qa": ("qa", "quality assurance", "sdet", "test engineer", "software test", "testing"),
-    "sdet": ("sdet", "qa", "quality assurance", "test automation", "test engineer"),
+    "qa": ("qa", "sqa", "quality assurance", "sdet", "test engineer", "software test", "testing"),
+    "sqa": ("sqa", "qa", "quality assurance", "sdet", "test engineer", "software test"),
+    "sdet": ("sdet", "qa", "sqa", "quality assurance", "test automation", "test engineer"),
     "quality": ("quality", "qa", "sdet"),
     "assurance": ("assurance", "qa", "sdet", "test"),
     "tester": ("tester", "qa", "quality assurance", "test engineer", "sdet"),
@@ -197,6 +201,7 @@ def jobs_feed(
     remote: str = "",
     saved_only: str = "",
     page: int = 1,
+    open: int | None = None,
     db: Session = Depends(_db),
 ):
     safe_page = max(1, page)
@@ -209,6 +214,7 @@ def jobs_feed(
         "total": total,
         "has_more": has_more,
         "page": safe_page,
+        "open_job_id": open,
         "q": q,
         "category": category or "All",
         "location": location,
@@ -340,6 +346,82 @@ async def refresh_feeds(
             "toast_kind": "success" if not report.errors else "warning",
         },
     )
+
+
+def _detect_source_from_url(url: str | None) -> str:
+    if not url:
+        return "manual"
+    host = (urlsplit(url).hostname or "").lower()
+    if "bdjobs.com" in host:
+        return "bdjobs"
+    if "linkedin.com" in host:
+        return "linkedin"
+    if "indeed.com" in host:
+        return "indeed"
+    if "glassdoor.com" in host:
+        return "glassdoor"
+    return "manual"
+
+
+@router.get("/capture", response_class=HTMLResponse)
+def capture_job_page(
+    request: Request,
+    title: str = "",
+    company: str = "",
+    location: str = "",
+    apply_url: str = "",
+    description: str = "",
+):
+    safe_url = sanitize_url(apply_url) or ""
+    detected_source = _detect_source_from_url(safe_url)
+    detected_cat = normalize_category("", title, [detected_source])
+    default_loc = location.strip() or ("Bangladesh" if detected_source == "bdjobs" else "Worldwide")
+    is_remote = "remote" in (title + " " + default_loc + " " + description).lower()
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="jobs/quick_capture.html",
+        context={
+            "active_nav": "jobs",
+            "title": title.strip(),
+            "company": company.strip(),
+            "location": default_loc,
+            "apply_url": safe_url,
+            "apply_email": extract_apply_email(description, safe_url) or "",
+            "description": description.strip(),
+            "category": detected_cat,
+            "source_label": detected_source,
+            "is_remote": is_remote,
+            "categories": CATEGORIES,
+        },
+    )
+
+
+@router.post("/capture")
+def capture_job_submit(
+    title: str = Form(...),
+    company: str = Form(""),
+    location: str = Form(""),
+    category: str = Form("Software Engineering"),
+    source_label: str = Form("manual"),
+    apply_url: str = Form(""),
+    apply_email: str = Form(""),
+    is_remote: str | None = Form(None),
+    description: str = Form(""),
+    db: Session = Depends(_db),
+):
+    job = create_manual_job(
+        db,
+        title=title,
+        company=company,
+        description=description,
+        apply_url=apply_url,
+        location=location,
+        is_remote=bool(is_remote),
+        category=category,
+        apply_email=apply_email,
+        source=source_label or _detect_source_from_url(apply_url),
+    )
+    return RedirectResponse(url=f"/jobs?open={job.id}", status_code=303)
 
 
 @router.get("/import-modal", response_class=HTMLResponse)

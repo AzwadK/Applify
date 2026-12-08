@@ -24,7 +24,13 @@ DEFAULT_JOB_SOURCES: list[dict] = [
         "source_key": "jsearch",
         "display_name": "JSearch / RapidAPI (LinkedIn, Indeed, Glassdoor)",
         "enabled": False,
-        "config_json": {"query": "software engineer remote", "max_pages": 1},
+        "config_json": {"query": "QA engineer in Bangladesh, Quality Assurance remote", "country": "bd", "max_pages": 1},
+    },
+    {
+        "source_key": "serpapi",
+        "display_name": "SerpApi — Google Jobs (LinkedIn BD & BDJobs)",
+        "enabled": False,
+        "config_json": {"query": "QA engineer, SQA engineer", "location": "Bangladesh", "gl": "bd"},
     },
 ]
 

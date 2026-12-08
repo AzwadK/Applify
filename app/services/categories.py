@@ -43,7 +43,7 @@ _TITLE_RULES: list[tuple[str, re.Pattern[str]]] = [
         "Quality Assurance",
         re.compile(
             r"\b(quality assurance|qa engineer|qa automation|qa analyst|qa lead|qa manager|"
-            r"qa specialist|qa tester|software qa|qa|sdet|test engineer|software test|"
+            r"qa specialist|qa tester|software qa|sqa|qa|sdet|test engineer|software test|"
             r"software tester|manual tester|manual qa|automation tester|test automation|"
             r"test analyst|test lead|test manager|quality engineer|director of quality|"
             r"head of quality|vp of quality|quality manager|quality specialist|"
@@ -109,7 +109,7 @@ _TAG_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
         "Quality Assurance",
         re.compile(
-            r"\b(quality assurance|qa|sdet|testing|test automation|playwright|cypress|selenium)\b",
+            r"\b(quality assurance|sqa|qa|sdet|testing|test automation|playwright|cypress|selenium)\b",
             re.IGNORECASE,
         ),
     ),

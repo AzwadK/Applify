@@ -65,22 +65,29 @@ def setup_submit(
     return _set_session_cookie(resp, request)
 
 
+def _safe_next_url(next_url: str | None) -> str:
+    cleaned = (next_url or "").strip()
+    if cleaned.startswith("/") and not cleaned.startswith("//") and "\\" not in cleaned:
+        return cleaned
+    return "/jobs"
+
+
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request):
+def login_page(request: Request, next: str = ""):
     with request.app.state.session_factory() as session:
         if not is_initialized(session):
             return RedirectResponse(url="/setup", status_code=303)
     if is_authenticated(request):
-        return RedirectResponse(url="/jobs", status_code=303)
+        return RedirectResponse(url=_safe_next_url(next), status_code=303)
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="auth/login.html",
-        context={"error": None},
+        context={"error": None, "next_url": _safe_next_url(next) if next else ""},
     )
 
 
 @router.post("/login", response_class=HTMLResponse)
-def login_submit(request: Request, password: str = Form(...)):
+def login_submit(request: Request, password: str = Form(...), next: str = Form("")):
     with request.app.state.session_factory() as session:
         if not is_initialized(session):
             return RedirectResponse(url="/setup", status_code=303)
@@ -91,10 +98,10 @@ def login_submit(request: Request, password: str = Form(...)):
         return request.app.state.templates.TemplateResponse(
             request=request,
             name="auth/login.html",
-            context={"error": "Incorrect password."},
+            context={"error": "Incorrect password.", "next_url": _safe_next_url(next) if next else ""},
             status_code=401,
         )
-    resp = RedirectResponse(url="/jobs", status_code=303)
+    resp = RedirectResponse(url=_safe_next_url(next), status_code=303)
     return _set_session_cookie(resp, request)
 
 

@@ -471,41 +471,122 @@ async def fetch_adzuna(client: httpx.AsyncClient, config: dict, secret: str) -> 
 async def fetch_jsearch(client: httpx.AsyncClient, config: dict, secret: str) -> list[NormalizedJob]:
     if not secret:
         raise ValueError("JSearch requires a RapidAPI key in Settings.")
-    query = str(config.get("query") or "software engineer remote").strip()
+    raw_query = str(config.get("query") or "software engineer remote").strip()
+    queries = [q.strip() for q in raw_query.split(",") if q.strip()][:3] or ["software engineer remote"]
+    country = str(config.get("country") or "").strip().lower()
     max_pages = max(1, min(3, int(config.get("max_pages", 1))))
-    resp = await client.get(
-        "https://jsearch.p.rapidapi.com/search",
-        params={"query": query, "page": "1", "num_pages": str(max_pages)},
-        headers={"x-rapidapi-key": secret, "x-rapidapi-host": "jsearch.p.rapidapi.com"},
-    )
-    resp.raise_for_status()
+
     jobs: list[NormalizedJob] = []
-    for item in resp.json().get("data", []):
-        title = str(item.get("job_title") or "").strip()
-        if not title:
-            continue
-        city = str(item.get("job_city") or "").strip()
-        country = str(item.get("job_country") or "").strip()
-        loc = ", ".join(p for p in [city, country] if p) or "International"
-        desc = sanitize_description(str(item.get("job_description") or ""))
-        apply_url = str(item.get("job_apply_link") or "")
-        jobs.append(
-            NormalizedJob(
-                source="jsearch",
-                external_id=str(item.get("job_id") or apply_url),
-                title=title,
-                company=str(item.get("employer_name") or "").strip(),
-                location=loc,
-                is_remote=bool(item.get("job_is_remote", False)),
-                category=normalize_category("", title, [str(item.get("job_employment_type") or "")]),
-                tags=[p for p in [item.get("job_publisher"), country] if p],
-                salary_text=None,
-                description_text=desc,
-                apply_url=sanitize_url(apply_url),
-                apply_email=extract_apply_email(desc, apply_url),
-                published_at=_parse_dt(item.get("job_posted_at_datetime_utc")),
-            )
+    seen_ids: set[str] = set()
+    for query in queries:
+        params = {"query": query, "page": "1", "num_pages": str(max_pages)}
+        if country:
+            params["country"] = country
+        resp = await client.get(
+            "https://jsearch.p.rapidapi.com/search",
+            params=params,
+            headers={"x-rapidapi-key": secret, "x-rapidapi-host": "jsearch.p.rapidapi.com"},
         )
+        resp.raise_for_status()
+        for item in resp.json().get("data", []):
+            title = str(item.get("job_title") or "").strip()
+            if not title:
+                continue
+            apply_url = str(item.get("job_apply_link") or "")
+            ext_id = str(item.get("job_id") or apply_url or title)
+            if ext_id in seen_ids:
+                continue
+            seen_ids.add(ext_id)
+            city = str(item.get("job_city") or "").strip()
+            jc = str(item.get("job_country") or "").strip()
+            loc = ", ".join(p for p in [city, jc] if p) or "International"
+            desc = sanitize_description(str(item.get("job_description") or ""))
+            jobs.append(
+                NormalizedJob(
+                    source="jsearch",
+                    external_id=ext_id,
+                    title=title,
+                    company=str(item.get("employer_name") or "").strip(),
+                    location=loc,
+                    is_remote=bool(item.get("job_is_remote", False)),
+                    category=normalize_category("", title, [str(item.get("job_employment_type") or "")]),
+                    tags=[str(p) for p in [item.get("job_publisher"), jc] if p],
+                    salary_text=None,
+                    description_text=desc,
+                    apply_url=sanitize_url(apply_url),
+                    apply_email=extract_apply_email(desc, apply_url),
+                    published_at=_parse_dt(item.get("job_posted_at_datetime_utc")),
+                )
+            )
+    return jobs
+
+
+async def fetch_serpapi(client: httpx.AsyncClient, config: dict, secret: str) -> list[NormalizedJob]:
+    if not secret:
+        raise ValueError("SerpApi requires an API key in Settings (free tier at serpapi.com).")
+    raw_query = str(config.get("query") or "QA engineer").strip()
+    queries = [q.strip() for q in raw_query.split(",") if q.strip()][:3] or ["QA engineer"]
+    location = str(config.get("location") or "Bangladesh").strip()
+    gl = str(config.get("gl") or "bd").strip().lower()
+
+    jobs: list[NormalizedJob] = []
+    seen_ids: set[str] = set()
+    for query in queries:
+        params: dict[str, str] = {
+            "engine": "google_jobs",
+            "q": query,
+            "api_key": secret,
+        }
+        if location:
+            params["location"] = location
+        if gl:
+            params["gl"] = gl
+        resp = await client.get("https://serpapi.com/search.json", params=params)
+        resp.raise_for_status()
+        for item in resp.json().get("jobs_results", []):
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            ext_id = str(item.get("job_id") or f"{item.get('company_name', '')}-{title}")
+            if ext_id in seen_ids:
+                continue
+            seen_ids.add(ext_id)
+            via_raw = str(item.get("via") or "").strip()
+            publisher = via_raw.removeprefix("via ").strip() if via_raw else ""
+            loc = str(item.get("location") or location or "Bangladesh").strip()
+            desc = sanitize_description(str(item.get("description") or ""))
+            ext = item.get("detected_extensions") or {}
+            is_remote = bool(ext.get("work_from_home")) or ("remote" in (title + " " + loc).lower())
+            salary = str(ext.get("salary") or "").strip() or None
+
+            chosen_url: str | None = None
+            for opt in item.get("apply_options") or []:
+                if isinstance(opt, dict):
+                    cand = sanitize_url(str(opt.get("link") or ""))
+                    if cand:
+                        chosen_url = cand
+                        break
+            if not chosen_url:
+                chosen_url = sanitize_url(str(item.get("share_link") or ""))
+
+            tags = [t for t in [publisher, gl.upper() if gl else ""] if t]
+            jobs.append(
+                NormalizedJob(
+                    source="serpapi",
+                    external_id=ext_id,
+                    title=title,
+                    company=str(item.get("company_name") or "").strip(),
+                    location=loc,
+                    is_remote=is_remote,
+                    category=normalize_category("", title, tags),
+                    tags=tags,
+                    salary_text=salary,
+                    description_text=desc,
+                    apply_url=chosen_url,
+                    apply_email=extract_apply_email(desc, chosen_url),
+                    published_at=None,
+                )
+            )
     return jobs
 
 
@@ -519,4 +600,5 @@ SOURCE_FETCHERS = {
     "wwr": fetch_wwr,
     "adzuna": fetch_adzuna,
     "jsearch": fetch_jsearch,
+    "serpapi": fetch_serpapi,
 }

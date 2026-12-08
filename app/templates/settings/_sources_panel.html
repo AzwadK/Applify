@@ -46,18 +46,41 @@
       </div>
     </div>
     {% elif s.source_key == 'jsearch' %}
-    <div class="grid-3" style="margin-top:10px;">
+    <div class="grid-4" style="margin-top:10px;">
       <div class="field" style="margin:0;">
         <label>RapidAPI Key</label>
         <input class="input" name="api_secret" type="password" placeholder="Leave blank to keep">
       </div>
       <div class="field" style="margin:0;">
-        <label>Search Query</label>
-        <input class="input" name="query" value="{{ s.config.get('query', 'software engineer remote') }}">
+        <label>Queries (comma-separated, max 3)</label>
+        <input class="input" name="query" value="{{ s.config.get('query', 'QA engineer in Bangladesh, Quality Assurance remote') }}">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Country Code (e.g. bd, us, or blank)</label>
+        <input class="input" name="country" value="{{ s.config.get('country', 'bd') }}" placeholder="bd">
       </div>
       <div class="field" style="margin:0;">
         <label>Max Pages (quota cap)</label>
         <input class="input" name="max_pages" type="number" min="1" max="3" value="{{ s.config.get('max_pages', 1) }}">
+      </div>
+    </div>
+    {% elif s.source_key == 'serpapi' %}
+    <div class="grid-4" style="margin-top:10px;">
+      <div class="field" style="margin:0;">
+        <label>SerpApi Key (100 free/mo, no CC)</label>
+        <input class="input" name="api_secret" type="password" placeholder="Leave blank to keep">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Queries (comma-separated, max 3)</label>
+        <input class="input" name="query" value="{{ s.config.get('query', 'QA engineer, SQA engineer') }}">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Location</label>
+        <input class="input" name="location" value="{{ s.config.get('location', 'Bangladesh') }}" placeholder="Bangladesh or Dhaka">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Country Code (gl)</label>
+        <input class="input" name="country" value="{{ s.config.get('gl', 'bd') }}" placeholder="bd">
       </div>
     </div>
     {% endif %}
