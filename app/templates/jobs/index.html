@@ -8,31 +8,67 @@
   </div>
   <div class="header-actions">
     <button type="button" class="btn" hx-get="/jobs/import-modal" hx-target="#modal-root" hx-swap="innerHTML">+ Quick Import</button>
-    <button type="button" class="btn btn-primary" hx-post="/jobs/refresh" hx-target="#jobs-list" hx-swap="innerHTML" hx-indicator="#sync-spin">
+    <button type="button" class="btn btn-primary" hx-post="/jobs/refresh" hx-include="#jobs-filter-form" hx-target="#jobs-list" hx-swap="innerHTML" hx-indicator="#sync-spin">
       <span id="sync-spin" class="htmx-indicator"><span class="spinner"></span></span>
       Refresh Feeds
     </button>
   </div>
 </div>
 
-<form id="jobs-filter-form" hx-get="/jobs" hx-target="#jobs-list" hx-swap="innerHTML" hx-trigger="change, keyup delay:250ms from:#q-input, keyup delay:250ms from:#loc-input">
+<form id="jobs-filter-form" hx-get="/jobs" hx-target="#jobs-list" hx-swap="innerHTML" hx-trigger="submit, change" hx-indicator="#search-spin">
   <input type="hidden" name="category" id="cat-hidden" value="{{ category }}">
   <div class="card" style="padding:14px 16px;">
     <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr auto auto;gap:10px;align-items:center;">
-      <input id="q-input" class="input" name="q" value="{{ q }}" placeholder="Search title, company, stack (Python, React, AI...)">
-      <input id="loc-input" class="input" name="location" value="{{ location }}" placeholder="Location / country (Worldwide, Germany, UK...)">
-      <select class="input" name="source">
-        <option value="">All Sources</option>
-        <option value="manual" {% if source == 'manual' %}selected{% endif %}>Manual Import</option>
+      <div class="search-wrap">
+        <input id="q-input"
+               type="search"
+               class="input"
+               name="q"
+               value="{{ q }}"
+               autocomplete="off"
+               placeholder="Search role, QA, Playwright, company, stack..."
+               hx-get="/jobs"
+               hx-trigger="input changed delay:180ms, search"
+               hx-include="#jobs-filter-form"
+               hx-target="#jobs-list"
+               hx-swap="innerHTML"
+               hx-indicator="#search-spin"
+               oninput="triggerSuggest(this.value)"
+               onfocus="if(this.value.trim().length >= 2) triggerSuggest(this.value)">
+        <span id="search-spin" class="htmx-indicator search-spinner"><span class="spinner"></span></span>
+        <div id="search-suggest"></div>
+      </div>
+
+      <input id="loc-input"
+             type="search"
+             class="input"
+             name="location"
+             value="{{ location }}"
+             placeholder="Location / country (Worldwide, Germany, UK...)"
+             hx-get="/jobs"
+             hx-trigger="input changed delay:200ms, search"
+             hx-include="#jobs-filter-form"
+             hx-target="#jobs-list"
+             hx-swap="innerHTML">
+
+      <select id="source-select" class="input" name="source">
+        <option value="">All Sources ({{ category_counts.get('All', 0) }})</option>
+        {% if source_counts.get('manual', 0) > 0 or source == 'manual' %}
+        <option value="manual" {% if source == 'manual' %}selected{% endif %}>Manual Import ({{ source_counts.get('manual', 0) }})</option>
+        {% endif %}
         {% for s in sources %}
-        <option value="{{ s.source_key }}" {% if source == s.source_key %}selected{% endif %}>{{ s.display_name }}</option>
+        {% set sc = source_counts.get(s.source_key, 0) %}
+        <option value="{{ s.source_key }}" {% if source == s.source_key %}selected{% endif %}>
+          {{ s.display_name }} ({{ sc }}{% if not s.enabled and sc == 0 %} — off{% endif %})
+        </option>
         {% endfor %}
       </select>
+
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer;">
-        <input type="checkbox" name="remote" value="1" {% if remote %}checked{% endif %}> Remote only
+        <input id="remote-chk" type="checkbox" name="remote" value="1" {% if remote %}checked{% endif %}> Remote only
       </label>
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer;">
-        <input type="checkbox" name="saved_only" value="1" {% if saved_only %}checked{% endif %}> Tracked
+        <input id="saved-chk" type="checkbox" name="saved_only" value="1" {% if saved_only %}checked{% endif %}> Tracked
       </label>
     </div>
 
@@ -40,8 +76,9 @@
       {% for cat in categories %}
       <button type="button"
               class="chip {% if category == cat %}active{% endif %}"
-              onclick="selectCategoryChip(this, '{{ cat }}')">
-        {{ cat }}
+              data-cat="{{ cat }}"
+              onclick="selectCategoryChip(this, this.dataset.cat)">
+        {{ cat }} <span class="chip-count">{{ category_counts.get(cat, 0) }}</span>
       </button>
       {% endfor %}
     </div>
@@ -53,11 +90,80 @@
 </div>
 
 <script>
+let suggestTimer = null;
+function triggerSuggest(val) {
+  clearTimeout(suggestTimer);
+  const box = document.getElementById("search-suggest");
+  if (!val || val.trim().length < 2) {
+    box.innerHTML = "";
+    return;
+  }
+  suggestTimer = setTimeout(function () {
+    htmx.ajax("GET", "/jobs/suggest?q=" + encodeURIComponent(val.trim()), {
+      target: "#search-suggest",
+      swap: "innerHTML"
+    });
+  }, 120);
+}
+
+function hideSuggest() {
+  const box = document.getElementById("search-suggest");
+  if (box) box.innerHTML = "";
+}
+
+function pickSuggestedQuery(term) {
+  const input = document.getElementById("q-input");
+  input.value = term;
+  hideSuggest();
+  // Reset source if user was stuck on an empty source
+  const src = document.getElementById("source-select");
+  if (src && src.selectedOptions[0] && src.selectedOptions[0].textContent.includes("(0")) {
+    src.value = "";
+  }
+  htmx.trigger("#jobs-filter-form", "submit");
+}
+
+function pickSuggestedCategory(cat) {
+  document.getElementById("q-input").value = "";
+  hideSuggest();
+  const btn = document.querySelector('.chips .chip[data-cat="' + CSS.escape(cat) + '"]');
+  if (btn) {
+    selectCategoryChip(btn, cat);
+  } else {
+    document.getElementById("cat-hidden").value = cat;
+    htmx.trigger("#jobs-filter-form", "submit");
+  }
+}
+
 function selectCategoryChip(btn, cat) {
   document.getElementById("cat-hidden").value = cat;
   document.querySelectorAll(".chips .chip").forEach(el => el.classList.remove("active"));
   btn.classList.add("active");
-  htmx.trigger("#jobs-filter-form", "change");
+  hideSuggest();
+  htmx.trigger("#jobs-filter-form", "submit");
 }
+
+function clearAllFilters() {
+  document.getElementById("q-input").value = "";
+  document.getElementById("loc-input").value = "";
+  document.getElementById("source-select").value = "";
+  document.getElementById("remote-chk").checked = false;
+  document.getElementById("saved-chk").checked = false;
+  hideSuggest();
+  const allBtn = document.querySelector('.chips .chip[data-cat="All"]');
+  if (allBtn) {
+    selectCategoryChip(allBtn, "All");
+  } else {
+    document.getElementById("cat-hidden").value = "All";
+    htmx.trigger("#jobs-filter-form", "submit");
+  }
+}
+
+document.addEventListener("click", function (e) {
+  if (!e.target.closest(".search-wrap")) hideSuggest();
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") hideSuggest();
+});
 </script>
 {% endblock %}

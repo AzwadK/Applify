@@ -17,6 +17,7 @@ from app.routers import auth as auth_router
 from app.routers import cvs as cvs_router
 from app.routers import jobs as jobs_router
 from app.routers import settings as settings_router
+from app.services.categories import recategorize_all_jobs
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -41,6 +42,7 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
         init_db(engine)
         with session_factory() as session:
             ensure_owner_password_seeded(session, cfg)
+            recategorize_all_jobs(session)
         yield
         engine.dispose()
 

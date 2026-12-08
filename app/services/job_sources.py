@@ -188,8 +188,21 @@ async def fetch_remotive(client: httpx.AsyncClient, config: dict, secret: str) -
     limit = int(config.get("limit", 40))
     resp = await client.get("https://remotive.com/api/remote-jobs", params={"limit": limit})
     resp.raise_for_status()
+    raw_items = list(resp.json().get("jobs", [])[:limit])
+
+    # Best-effort supplemental fetch for dedicated QA roles so QA isn't drowned out by general feeds
+    try:
+        qa_resp = await client.get("https://remotive.com/api/remote-jobs", params={"category": "qa", "limit": 25})
+        if qa_resp.status_code == 200:
+            seen_ids = {str(x.get("id")) for x in raw_items}
+            for item in qa_resp.json().get("jobs", [])[:25]:
+                if str(item.get("id")) not in seen_ids:
+                    raw_items.append(item)
+    except Exception:
+        pass
+
     jobs: list[NormalizedJob] = []
-    for item in resp.json().get("jobs", [])[:limit]:
+    for item in raw_items:
         tags = [str(t) for t in (item.get("tags") or []) if t]
         desc = sanitize_description(str(item.get("description") or ""))
         url = str(item.get("url") or "")

@@ -5,14 +5,27 @@
 <div id="modal-root" hx-swap-oob="innerHTML"></div>
 {% endif %}
 
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--text-muted);font-size:13px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;color:var(--text-muted);font-size:13px;">
   <span>Showing {{ jobs | length }} of {{ total }} job{{ '' if total == 1 else 's' }}</span>
+  {% if active_filters %}
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    {% for f in active_filters %}
+    <span class="badge badge-accent">{{ f }}</span>
+    {% endfor %}
+    <button type="button" class="btn btn-ghost btn-sm" onclick="clearAllFilters()">Clear all filters</button>
+  </div>
+  {% endif %}
 </div>
 
 {% if not jobs %}
 <div class="empty-state">
-  <p style="font-size:15px;font-weight:600;color:var(--text);margin-top:0;">No jobs match your filters yet</p>
+  <p style="font-size:15px;font-weight:600;color:var(--text);margin-top:0;">No jobs match your filters</p>
+  {% if active_filters %}
+  <p style="margin-bottom:14px;">Active filters: <strong>{{ active_filters | join(' · ') }}</strong></p>
+  <button type="button" class="btn btn-primary btn-sm" onclick="clearAllFilters()">Clear all filters</button>
+  {% else %}
   <p style="margin-bottom:16px;">Click <strong>Refresh Feeds</strong> to pull fresh international listings from 7+ boards, or use <strong>+ Quick Import</strong> to paste any job URL.</p>
+  {% endif %}
 </div>
 {% else %}
 <div class="job-list">
@@ -51,13 +64,22 @@
   {% endfor %}
 </div>
 
-{% if has_more %}
-<div style="text-align:center;margin-top:16px;">
+{% if page > 1 or has_more %}
+<div style="display:flex;justify-content:center;gap:10px;margin-top:16px;">
+  {% if page > 1 %}
+  <button type="button" class="btn"
+          hx-get="/jobs?q={{ q | urlencode }}&category={{ category | urlencode }}&location={{ location | urlencode }}&source={{ source | urlencode }}&remote={{ remote }}&saved_only={{ saved_only }}&page={{ page - 1 }}"
+          hx-target="#jobs-list" hx-swap="innerHTML">
+    ← Previous Page
+  </button>
+  {% endif %}
+  {% if has_more %}
   <button type="button" class="btn"
           hx-get="/jobs?q={{ q | urlencode }}&category={{ category | urlencode }}&location={{ location | urlencode }}&source={{ source | urlencode }}&remote={{ remote }}&saved_only={{ saved_only }}&page={{ page + 1 }}"
           hx-target="#jobs-list" hx-swap="innerHTML">
     Next Page →
   </button>
+  {% endif %}
 </div>
 {% endif %}
 {% endif %}

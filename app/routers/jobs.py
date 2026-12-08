@@ -1,16 +1,34 @@
+import re
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import or_
+from sqlalchemy import String, case, cast, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import AIProviderConfig, Application, CVProfile, JobListing, JobSourceConfig
-from app.services.categories import CATEGORIES
+from app.services.categories import CATEGORIES, recategorize_all_jobs
 from app.services.job_importer import create_manual_job, import_job_from_url
 from app.services.job_sync import sync_all_sources
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 PAGE_SIZE = 30
+
+_SEARCH_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "qa": ("qa", "quality assurance", "sdet", "test engineer", "software test", "testing"),
+    "sdet": ("sdet", "qa", "quality assurance", "test automation", "test engineer"),
+    "quality": ("quality", "qa", "sdet"),
+    "assurance": ("assurance", "qa", "sdet", "test"),
+    "tester": ("tester", "qa", "quality assurance", "test engineer", "sdet"),
+    "frontend": ("frontend", "front-end", "front end"),
+    "backend": ("backend", "back-end", "back end"),
+    "fullstack": ("fullstack", "full-stack", "full stack"),
+    "ml": ("ml", "machine learning"),
+    "ai": ("ai", "artificial intelligence", "llm", "machine learning"),
+    "devops": ("devops", "sre", "site reliability", "platform engineer"),
+}
+
+_STOP_WORDS = {"and", "or", "the", "for", "of", "in", "a", "an", "to"}
 
 
 def _db(request: Request):
@@ -19,6 +37,51 @@ def _db(request: Request):
         yield session
     finally:
         session.close()
+
+
+def _tokenize_search(raw_q: str) -> list[str]:
+    tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9+#.-]+", raw_q or "") if len(t) >= 2]
+    filtered = [t for t in tokens if t not in _STOP_WORDS]
+    return filtered or tokens
+
+
+def _token_clause(token: str):
+    variants = _SEARCH_SYNONYMS.get(token, (token,))
+    tags_text = cast(JobListing.tags_json, String)
+    checks = []
+    for v in variants:
+        like = f"%{v}%"
+        checks.extend(
+            [
+                JobListing.title.ilike(like),
+                JobListing.company.ilike(like),
+                JobListing.category.ilike(like),
+                tags_text.ilike(like),
+                JobListing.description_text.ilike(like),
+                JobListing.location.ilike(like),
+            ]
+        )
+    return or_(*checks)
+
+
+def _category_and_source_counts(db: Session) -> tuple[dict[str, int], dict[str, int]]:
+    cat_rows = (
+        db.query(JobListing.category, func.count(JobListing.id))
+        .filter(JobListing.is_dismissed.is_(False))
+        .group_by(JobListing.category)
+        .all()
+    )
+    cat_counts = {cat: int(cnt) for cat, cnt in cat_rows}
+    cat_counts["All"] = sum(cat_counts.values())
+
+    src_rows = (
+        db.query(JobListing.source, func.count(JobListing.id))
+        .filter(JobListing.is_dismissed.is_(False))
+        .group_by(JobListing.source)
+        .all()
+    )
+    src_counts = {src: int(cnt) for src, cnt in src_rows}
+    return cat_counts, src_counts
 
 
 def _query_jobs(
@@ -36,16 +99,26 @@ def _query_jobs(
         .options(joinedload(JobListing.application))
         .filter(JobListing.is_dismissed.is_(False))
     )
-    if q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(
-            or_(
-                JobListing.title.ilike(like),
-                JobListing.company.ilike(like),
-                JobListing.description_text.ilike(like),
-                JobListing.location.ilike(like),
+    cleaned_q = q.strip()
+    tokens = _tokenize_search(cleaned_q)
+    if cleaned_q:
+        # Handle "software quality assurance" / "qa" gracefully:
+        # Match either the full phrase, every meaningful token (with synonyms),
+        # or if "quality" + "assurance" appear, match QA synonym directly.
+        token_clauses = [_token_clause(tok) for tok in tokens]
+        if "quality" in tokens and "assurance" in tokens:
+            query = query.filter(
+                or_(
+                    _token_clause("qa"),
+                    *[c for c in token_clauses if c is not None],
+                )
             )
-        )
+            # Still prioritize jobs matching quality/qa over bare "software"
+            query = query.filter(_token_clause("qa"))
+        else:
+            for clause in token_clauses:
+                query = query.filter(clause)
+
     if category.strip() and category != "All":
         query = query.filter(JobListing.category == category.strip())
     if location.strip():
@@ -58,15 +131,45 @@ def _query_jobs(
         query = query.join(Application, Application.job_id == JobListing.id)
 
     total = query.count()
-    offset = max(0, (page - 1) * PAGE_SIZE)
-    items = (
-        query.order_by(JobListing.published_at.desc(), JobListing.fetched_at.desc(), JobListing.id.desc())
-        .offset(offset)
-        .limit(PAGE_SIZE)
-        .all()
-    )
+    safe_page = max(1, page)
+    offset = (safe_page - 1) * PAGE_SIZE
+
+    order_cols = []
+    if cleaned_q:
+        phrase_like = f"%{cleaned_q}%"
+        first_like = f"%{tokens[0]}%" if tokens else phrase_like
+        relevance = case(
+            (JobListing.title.ilike(phrase_like), 0),
+            (JobListing.title.ilike(first_like), 1),
+            (JobListing.category.ilike(phrase_like), 2),
+            (JobListing.company.ilike(phrase_like), 3),
+            else_=4,
+        )
+        order_cols.append(relevance.asc())
+    order_cols.extend([JobListing.published_at.desc(), JobListing.fetched_at.desc(), JobListing.id.desc()])
+
+    items = query.order_by(*order_cols).offset(offset).limit(PAGE_SIZE).all()
     has_more = (offset + len(items)) < total
     return items, total, has_more
+
+
+def _active_filters_summary(
+    q: str, category: str, location: str, source: str, remote: str, saved_only: str
+) -> list[str]:
+    active: list[str] = []
+    if q.strip():
+        active.append(f'Search: "{q.strip()}"')
+    if category.strip() and category != "All":
+        active.append(f"Category: {category.strip()}")
+    if location.strip():
+        active.append(f"Location: {location.strip()}")
+    if source.strip():
+        active.append(f"Source: {source.strip()}")
+    if remote in {"1", "true", "on"}:
+        active.append("Remote only")
+    if saved_only in {"1", "true", "on"}:
+        active.append("Tracked only")
+    return active
 
 
 def _pick_default_cv_id(cvs: list[CVProfile], job_category: str) -> int | None:
@@ -96,14 +199,16 @@ def jobs_feed(
     page: int = 1,
     db: Session = Depends(_db),
 ):
-    items, total, has_more = _query_jobs(db, q, category, location, source, remote, saved_only, page)
+    safe_page = max(1, page)
+    items, total, has_more = _query_jobs(db, q, category, location, source, remote, saved_only, safe_page)
     sources = db.query(JobSourceConfig).order_by(JobSourceConfig.display_name.asc()).all()
+    cat_counts, src_counts = _category_and_source_counts(db)
     ctx = {
         "active_nav": "jobs",
         "jobs": items,
         "total": total,
         "has_more": has_more,
-        "page": page,
+        "page": safe_page,
         "q": q,
         "category": category or "All",
         "location": location,
@@ -111,7 +216,10 @@ def jobs_feed(
         "remote": remote,
         "saved_only": saved_only,
         "categories": ["All", *CATEGORIES],
+        "category_counts": cat_counts,
+        "source_counts": src_counts,
         "sources": sources,
+        "active_filters": _active_filters_summary(q, category or "All", location, source, remote, saved_only),
         "toast": None,
     }
     if request.headers.get("HX-Request") == "true" and request.headers.get("HX-Target") == "jobs-list":
@@ -119,11 +227,98 @@ def jobs_feed(
     return request.app.state.templates.TemplateResponse(request=request, name="jobs/index.html", context=ctx)
 
 
+@router.get("/suggest", response_class=HTMLResponse)
+def suggest_jobs(request: Request, q: str = "", db: Session = Depends(_db)):
+    term = q.strip()
+    if len(term) < 2:
+        return HTMLResponse("")
+
+    lower = term.lower()
+    cat_counts, _ = _category_and_source_counts(db)
+
+    # 1. Matching categories (including QA alias when typing "qa", "test", "sdet", "qual")
+    matched_categories: list[dict] = []
+    for cat in CATEGORIES:
+        cat_lower = cat.lower()
+        is_qa_alias = cat == "Quality Assurance" and any(
+            k in lower for k in ("qa", "qual", "test", "sdet", "play", "cyp", "selen")
+        )
+        if lower in cat_lower or is_qa_alias:
+            matched_categories.append({"label": cat, "count": cat_counts.get(cat, 0)})
+
+    # 2. Matching job titles, companies, and tags from DB
+    like = f"%{term}%"
+    tags_text = cast(JobListing.tags_json, String)
+    rows = (
+        db.query(JobListing.title, JobListing.company, JobListing.tags_json)
+        .filter(JobListing.is_dismissed.is_(False))
+        .filter(
+            or_(
+                JobListing.title.ilike(like),
+                JobListing.company.ilike(like),
+                tags_text.ilike(like),
+            )
+        )
+        .order_by(JobListing.published_at.desc(), JobListing.id.desc())
+        .limit(80)
+        .all()
+    )
+
+    titles: list[str] = []
+    seen_titles: set[str] = set()
+    companies: list[str] = []
+    seen_companies: set[str] = set()
+    tag_hits: dict[str, int] = {}
+
+    for title, company, tags in rows:
+        if title and lower in title.lower():
+            t_key = title.strip().lower()
+            if t_key not in seen_titles and len(titles) < 5:
+                seen_titles.add(t_key)
+                titles.append(title.strip())
+        if company and lower in company.lower():
+            c_key = company.strip().lower()
+            if c_key not in seen_companies and len(companies) < 4:
+                seen_companies.add(c_key)
+                companies.append(company.strip())
+        for tg in tags or []:
+            tg_str = str(tg).strip()
+            if tg_str and lower in tg_str.lower():
+                tag_hits[tg_str] = tag_hits.get(tg_str, 0) + 1
+
+    top_tags = [k for k, _ in sorted(tag_hits.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:5]]
+
+    if not (matched_categories or titles or top_tags or companies):
+        return HTMLResponse("")
+
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="jobs/_suggest.html",
+        context={
+            "q": term,
+            "categories": matched_categories[:4],
+            "titles": titles,
+            "tags": top_tags,
+            "companies": companies,
+        },
+    )
+
+
 @router.post("/refresh", response_class=HTMLResponse)
-async def refresh_feeds(request: Request, db: Session = Depends(_db)):
+async def refresh_feeds(
+    request: Request,
+    q: str = Form(""),
+    category: str = Form("All"),
+    location: str = Form(""),
+    source: str = Form(""),
+    remote: str = Form(""),
+    saved_only: str = Form(""),
+    db: Session = Depends(_db),
+):
     secret_key = request.app.state.settings.app_secret_key
     report = await sync_all_sources(db, secret_key=secret_key)
-    items, total, has_more = _query_jobs(db)
+    recategorize_all_jobs(db)
+    items, total, has_more = _query_jobs(db, q, category, location, source, remote, saved_only, 1)
     err_note = f" ({len(report.errors)} source(s) had errors)" if report.errors else ""
     toast = f"Synced feeds: +{report.added_count} new, {report.deduped_count} deduped{err_note}."
     return request.app.state.templates.TemplateResponse(
@@ -134,12 +329,13 @@ async def refresh_feeds(request: Request, db: Session = Depends(_db)):
             "total": total,
             "has_more": has_more,
             "page": 1,
-            "q": "",
-            "category": "All",
-            "location": "",
-            "source": "",
-            "remote": "",
-            "saved_only": "",
+            "q": q,
+            "category": category or "All",
+            "location": location,
+            "source": source,
+            "remote": remote,
+            "saved_only": saved_only,
+            "active_filters": _active_filters_summary(q, category or "All", location, source, remote, saved_only),
             "toast": toast,
             "toast_kind": "success" if not report.errors else "warning",
         },
@@ -209,6 +405,7 @@ def import_manual_submit(
             "source": "",
             "remote": "",
             "saved_only": "",
+            "active_filters": [],
             "toast": f"Imported '{title.strip()}' into your feed.",
             "toast_kind": "success",
             "close_modal": True,

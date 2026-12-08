@@ -1,0 +1,41 @@
+<div class="suggest-dropdown" role="listbox">
+  {% if categories %}
+  <div class="suggest-group-label">Categories</div>
+  {% for c in categories %}
+  <button type="button" class="suggest-item" data-cat="{{ c.label }}" onclick="pickSuggestedCategory(this.dataset.cat)">
+    <span><strong>{{ c.label }}</strong></span>
+    <span class="badge badge-accent">{{ c.count }} jobs</span>
+  </button>
+  {% endfor %}
+  {% endif %}
+
+  {% if titles %}
+  <div class="suggest-group-label">Matching Roles</div>
+  {% for t in titles %}
+  <button type="button" class="suggest-item" data-term="{{ t }}" onclick="pickSuggestedQuery(this.dataset.term)">
+    <span>{{ t }}</span>
+    <span class="badge">Role</span>
+  </button>
+  {% endfor %}
+  {% endif %}
+
+  {% if tags %}
+  <div class="suggest-group-label">Skills &amp; Tags</div>
+  {% for tg in tags %}
+  <button type="button" class="suggest-item" data-term="{{ tg }}" onclick="pickSuggestedQuery(this.dataset.term)">
+    <span>{{ tg }}</span>
+    <span class="badge">Tag</span>
+  </button>
+  {% endfor %}
+  {% endif %}
+
+  {% if companies %}
+  <div class="suggest-group-label">Companies</div>
+  {% for co in companies %}
+  <button type="button" class="suggest-item" data-term="{{ co }}" onclick="pickSuggestedQuery(this.dataset.term)">
+    <span>{{ co }}</span>
+    <span class="badge">Company</span>
+  </button>
+  {% endfor %}
+  {% endif %}
+</div>
