@@ -1,0 +1,34 @@
+[project]
+name = "applify"
+version = "0.1.0"
+description = "Lightweight HTMX job application & AI CV tailoring web app"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=44.0.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "itsdangerous>=2.2.0",
+    "jinja2>=3.1.5",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.10.0",
+    "pypdf>=5.1.0",
+    "python-docx>=1.1.2",
+    "python-multipart>=0.0.20",
+    "reportlab>=4.2.5",
+    "sqlalchemy>=2.0.36",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "respx>=0.22.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
