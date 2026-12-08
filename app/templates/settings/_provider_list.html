@@ -1,0 +1,57 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-{{ toast_kind or 'success' }}">{{ toast }}</div></div>
+{% endif %}
+{% if not providers %}
+<div class="empty-state">
+  No AI providers connected yet. Add a free Google Gemini API key or a local Ollama model above to enable 1-click AI CV tailoring.
+</div>
+{% else %}
+<div style="display:flex;flex-direction:column;gap:10px;">
+  {% for p in providers %}
+  <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong>{{ p.name }}</strong>
+        <span class="badge">{{ p.provider_label }}</span>
+        {% if p.is_default %}<span class="badge badge-accent">Default</span>{% endif %}
+        {% if p.masked_key %}<span class="badge">Key: {{ p.masked_key }}</span>{% endif %}
+        <span id="test-result-{{ p.id }}"></span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" hx-post="/settings/providers/{{ p.id }}/test" hx-target="#test-result-{{ p.id }}">Test Connection</button>
+        <button type="button" class="btn btn-sm" hx-post="/settings/providers/{{ p.id }}/models" hx-target="#models-slot-{{ p.id }}">Fetch Models</button>
+        {% if not p.is_default %}
+        <button type="button" class="btn btn-sm" hx-post="/settings/providers/{{ p.id }}/default" hx-target="#provider-list">Make Default</button>
+        {% endif %}
+        <button type="button" class="btn btn-danger btn-sm" hx-delete="/settings/providers/{{ p.id }}" hx-target="#provider-list" hx-confirm="Delete '{{ p.name }}'?">Delete</button>
+      </div>
+    </div>
+    <form hx-post="/settings/providers/{{ p.id }}" hx-target="#provider-list" hx-swap="innerHTML">
+      <input type="hidden" name="provider_type" value="{{ p.provider_type }}">
+      <div class="grid-4">
+        <div class="field" style="margin:0;">
+          <label>Name</label>
+          <input class="input" name="name" value="{{ p.name }}" required>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Model</label>
+          <input class="input" name="model_name" value="{{ p.model_name }}" required>
+          <div id="models-slot-{{ p.id }}"></div>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Base URL</label>
+          <input class="input" name="base_url" value="{{ p.base_url }}">
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Replace API Key</label>
+          <input class="input" name="api_key" type="password" placeholder="Leave blank to keep existing">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <button type="submit" class="btn btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

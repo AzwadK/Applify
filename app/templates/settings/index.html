@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Connections & Settings — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Connections &amp; Settings</h1>
+    <p class="page-subtitle">Connect Gemini, OpenAI, Anthropic, OpenRouter, or local Ollama/LM Studio models, configure international job feeds, and set up direct email applying.</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">AI Providers &amp; Local Models</h2>
+  <p class="page-subtitle" style="margin-bottom:14px;">
+    API keys are encrypted at rest. For local models on your PC use <code>http://localhost:11434/v1</code> (Ollama) or <code>http://localhost:1234/v1</code> (LM Studio). From free cloud hosting, paste your Cloudflare Tunnel URL under Custom OpenAI-Compatible.
+  </p>
+
+  <form hx-post="/settings/providers" hx-target="#provider-list" hx-swap="innerHTML" style="margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--border);">
+    <div class="grid-3">
+      <div class="field">
+        <label>Provider Type</label>
+        <select class="input" name="provider_type" id="new-provider-type" onchange="applyProviderPreset(this.value)">
+          {% for key, p in presets.items() %}
+          <option value="{{ key }}">{{ p.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Display Name</label>
+        <input class="input" name="name" id="new-provider-name" placeholder="e.g. Gemini Free" required>
+      </div>
+      <div class="field">
+        <label>Model ID</label>
+        <input class="input" name="model_name" id="new-provider-model" value="gemini-2.5-flash" required>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>API Key (leave empty for local Ollama / LM Studio)</label>
+        <input class="input" name="api_key" type="password" placeholder="Paste API key...">
+      </div>
+      <div class="field">
+        <label>Base URL (optional — auto-filled per provider)</label>
+        <input class="input" name="base_url" id="new-provider-url" value="https://generativelanguage.googleapis.com/v1beta">
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" name="is_default" checked> Set as default AI
+      </label>
+      <button type="submit" class="btn btn-primary">+ Add AI Connection</button>
+    </div>
+  </form>
+
+  <div id="provider-list">
+    {% include "settings/_provider_list.html" %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">International Job Sources</h2>
+  <p class="page-subtitle" style="margin-bottom:14px;">
+    7 popular open international boards are enabled out of the box. Add optional free API keys for Adzuna (16+ countries) or JSearch (LinkedIn / Indeed / Glassdoor) to broaden coverage.
+  </p>
+  <div id="sources-panel">
+    {% include "settings/_sources_panel.html" %}
+  </div>
+</div>
+
+<div class="grid-2" style="margin-top:14px;">
+  <div class="card">
+    <h2 class="card-title">Email Applications (Optional SMTP)</h2>
+    <p class="page-subtitle" style="margin-bottom:12px;">Used when a job lists an apply email so you can send your tailored PDF directly with one click.</p>
+    <div id="smtp-feedback"></div>
+    <form hx-post="/settings/smtp" hx-target="#smtp-feedback" hx-swap="innerHTML">
+      <div class="grid-2">
+        <div class="field">
+          <label>SMTP Host</label>
+          <input class="input" name="smtp_host" value="{{ user_settings.smtp_host or '' }}" placeholder="smtp.gmail.com">
+        </div>
+        <div class="field">
+          <label>Port</label>
+          <input class="input" name="smtp_port" type="number" value="{{ user_settings.smtp_port or 587 }}">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Username</label>
+          <input class="input" name="smtp_username" value="{{ user_settings.smtp_username or '' }}" placeholder="you@gmail.com">
+        </div>
+        <div class="field">
+          <label>Password / App Password {% if smtp_masked_password %}<span class="badge">{{ smtp_masked_password }}</span>{% endif %}</label>
+          <input class="input" name="smtp_password" type="password" placeholder="Leave blank to keep existing">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>From Email</label>
+          <input class="input" name="smtp_from_email" value="{{ user_settings.smtp_from_email or '' }}" placeholder="you@gmail.com">
+        </div>
+        <div class="field">
+          <label>From Name</label>
+          <input class="input" name="smtp_from_name" value="{{ user_settings.smtp_from_name or '' }}" placeholder="Your Name">
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+          <input type="checkbox" name="smtp_use_tls" {% if user_settings.smtp_use_tls %}checked{% endif %}> Use STARTTLS
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm" hx-post="/settings/smtp/test" hx-target="#smtp-feedback">Send Test Email</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save SMTP</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card" style="margin-top:0;">
+    <h2 class="card-title">Owner Security</h2>
+    <p class="page-subtitle" style="margin-bottom:12px;">Change your Applify login password. Changes persist in the database across restarts.</p>
+    <div id="pwd-feedback"></div>
+    <form hx-post="/settings/password" hx-target="#pwd-feedback" hx-swap="innerHTML">
+      <div class="field">
+        <label>Current Password</label>
+        <input class="input" name="current_password" type="password" required>
+      </div>
+      <div class="field">
+        <label>New Password (min 6 characters)</label>
+        <input class="input" name="new_password" type="password" minlength="6" required>
+      </div>
+      <div class="field">
+        <label>Confirm New Password</label>
+        <input class="input" name="confirm_password" type="password" minlength="6" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Update Password</button>
+    </form>
+  </div>
+</div>
+
+<script>
+const PRESETS = {{ presets | tojson }};
+function applyProviderPreset(type) {
+  const p = PRESETS[type];
+  if (!p) return;
+  document.getElementById("new-provider-url").value = p.default_base_url || "";
+  document.getElementById("new-provider-model").value = p.default_model || "";
+}
+</script>
+{% endblock %}

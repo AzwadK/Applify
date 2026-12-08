@@ -1,0 +1,66 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-{{ toast_kind or 'success' }}">{{ toast }}</div></div>
+{% endif %}
+<div style="display:flex;flex-direction:column;gap:10px;">
+  {% for s in sources %}
+  <form hx-post="/settings/sources/{{ s.source_key }}" hx-target="#sources-panel" hx-swap="innerHTML"
+        style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" name="enabled" {% if s.enabled %}checked{% endif %}>
+          {{ s.display_name }}
+        </label>
+        {% if s.last_error %}
+          <span class="badge badge-danger" title="{{ s.last_error }}">Last sync error</span>
+        {% elif s.last_synced_at %}
+          <span class="badge badge-success">{{ s.last_count }} jobs · {{ s.last_synced_at.strftime('%b %d %H:%M') }} UTC</span>
+        {% else %}
+          <span class="badge">Not synced yet</span>
+        {% endif %}
+        {% if s.masked_secret %}<span class="badge">Key: {{ s.masked_secret }}</span>{% endif %}
+      </div>
+      <button type="submit" class="btn btn-sm">Save</button>
+    </div>
+
+    {% if s.source_key == 'adzuna' %}
+    <div class="grid-4" style="margin-top:10px;">
+      <div class="field" style="margin:0;">
+        <label>App ID</label>
+        <input class="input" name="app_id" value="{{ s.config.get('app_id', '') }}" placeholder="Adzuna App ID">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>App Key</label>
+        <input class="input" name="api_secret" type="password" placeholder="Leave blank to keep">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Countries (comma)</label>
+        <input class="input" name="countries" value="{{ s.config.get('countries', 'us,gb,de,ca') }}">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Query / Max Pages</label>
+        <div style="display:flex;gap:6px;">
+          <input class="input" name="query" value="{{ s.config.get('query', 'software engineer') }}">
+          <input class="input" name="max_pages" type="number" min="1" max="3" value="{{ s.config.get('max_pages', 1) }}" style="width:64px;">
+        </div>
+      </div>
+    </div>
+    {% elif s.source_key == 'jsearch' %}
+    <div class="grid-3" style="margin-top:10px;">
+      <div class="field" style="margin:0;">
+        <label>RapidAPI Key</label>
+        <input class="input" name="api_secret" type="password" placeholder="Leave blank to keep">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Search Query</label>
+        <input class="input" name="query" value="{{ s.config.get('query', 'software engineer remote') }}">
+      </div>
+      <div class="field" style="margin:0;">
+        <label>Max Pages (quota cap)</label>
+        <input class="input" name="max_pages" type="number" min="1" max="3" value="{{ s.config.get('max_pages', 1) }}">
+      </div>
+    </div>
+    {% endif %}
+  </form>
+  {% endfor %}
+</div>
