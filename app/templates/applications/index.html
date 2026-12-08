@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Applications Tracker — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Applications Tracker</h1>
+    <p class="page-subtitle">Track every saved, tailored, and submitted application with direct access to the exact PDF &amp; cover letter you used.</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-sm {% if view == 'kanban' %}btn-primary{% endif %}" href="/applications?view=kanban">Kanban Board</a>
+    <a class="btn btn-sm {% if view == 'table' %}btn-primary{% endif %}" href="/applications?view=table">Table View</a>
+    <a class="btn btn-primary btn-sm" href="/jobs">+ Browse Jobs</a>
+  </div>
+</div>
+
+<div id="tracker-metrics" class="grid-4" style="margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="stat-label">Total Tracked</div>
+    <div class="stat-value">{{ metrics.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Applied</div>
+    <div class="stat-value">{{ metrics.applied }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Interviews</div>
+    <div class="stat-value" style="color:var(--accent);">{{ metrics.interviews }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Offers</div>
+    <div class="stat-value" style="color:var(--success);">{{ metrics.offers }}</div>
+  </div>
+</div>
+
+<div id="tracker-view">
+  {% if view == 'table' %}
+    {% include "applications/_table.html" %}
+  {% else %}
+    {% include "applications/_kanban.html" %}
+  {% endif %}
+</div>
+{% endblock %}

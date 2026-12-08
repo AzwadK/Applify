@@ -1,0 +1,68 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-success">{{ toast }}</div></div>
+{% endif %}
+{% if oob_metrics %}
+<div id="tracker-metrics" class="grid-4" style="margin-bottom:18px;" hx-swap-oob="outerHTML">
+  <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value">{{ metrics.total }}</div></div>
+  <div class="stat-card"><div class="stat-label">Applied</div><div class="stat-value">{{ metrics.applied }}</div></div>
+  <div class="stat-card"><div class="stat-label">Interviews</div><div class="stat-value" style="color:var(--accent);">{{ metrics.interviews }}</div></div>
+  <div class="stat-card"><div class="stat-label">Offers</div><div class="stat-value" style="color:var(--success);">{{ metrics.offers }}</div></div>
+</div>
+{% endif %}
+
+{% if not applications %}
+<div class="empty-state">No tracked applications yet.</div>
+{% else %}
+<div class="card" style="padding:0;overflow-x:auto;">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Role &amp; Company</th>
+        <th>Stage</th>
+        <th>Match</th>
+        <th>Applied</th>
+        <th>Notes</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in applications %}
+      <tr>
+        <td>
+          <a href="/applications/{{ a.id }}" style="font-weight:600;">{{ a.job.title }}</a>
+          <div style="font-size:12px;color:var(--text-muted);">{{ a.job.company }} · {{ a.job.source }}</div>
+        </td>
+        <td>
+          <form hx-post="/applications/{{ a.id }}/status" hx-target="#tracker-view" hx-swap="innerHTML" style="margin:0;">
+            <input type="hidden" name="view" value="table">
+            <select class="input" name="status" onchange="this.form.requestSubmit()" style="padding:4px 8px;font-size:12.5px;width:120px;">
+              {% for sk, sl in stages %}
+              <option value="{{ sk }}" {% if sk == a.status %}selected{% endif %}>{{ sl }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </td>
+        <td>
+          {% if a.match_score is not none %}<span class="badge badge-success">{{ a.match_score }}%</span>{% else %}—{% endif %}
+        </td>
+        <td style="font-size:12.5px;color:var(--text-muted);">
+          {{ a.applied_at.strftime('%b %d, %Y') if a.applied_at else '—' }}
+        </td>
+        <td>
+          <form hx-post="/applications/{{ a.id }}/notes" hx-target="#note-ok-{{ a.id }}" style="display:flex;gap:4px;align-items:center;margin:0;">
+            <input class="input" name="notes" value="{{ a.notes or '' }}" placeholder="Add note..." style="padding:4px 8px;font-size:12.5px;min-width:150px;">
+            <button type="submit" class="btn btn-sm">Save</button>
+            <span id="note-ok-{{ a.id }}"></span>
+          </form>
+        </td>
+        <td style="white-space:nowrap;">
+          <a class="btn btn-sm" href="/applications/{{ a.id }}">Workspace</a>
+          <a class="btn btn-sm" href="/applications/{{ a.id }}/pdf">PDF</a>
+          <button type="button" class="btn btn-danger btn-sm" hx-delete="/applications/{{ a.id }}?view=table" hx-target="#tracker-view" hx-confirm="Remove?">Delete</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

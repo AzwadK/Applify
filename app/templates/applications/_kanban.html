@@ -1,0 +1,60 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-success">{{ toast }}</div></div>
+{% endif %}
+{% if oob_metrics %}
+<div id="tracker-metrics" class="grid-4" style="margin-bottom:18px;" hx-swap-oob="outerHTML">
+  <div class="stat-card"><div class="stat-label">Total Tracked</div><div class="stat-value">{{ metrics.total }}</div></div>
+  <div class="stat-card"><div class="stat-label">Applied</div><div class="stat-value">{{ metrics.applied }}</div></div>
+  <div class="stat-card"><div class="stat-label">Interviews</div><div class="stat-value" style="color:var(--accent);">{{ metrics.interviews }}</div></div>
+  <div class="stat-card"><div class="stat-label">Offers</div><div class="stat-value" style="color:var(--success);">{{ metrics.offers }}</div></div>
+</div>
+{% endif %}
+
+{% if not applications %}
+<div class="empty-state">
+  <p style="font-size:15px;font-weight:600;color:var(--text);margin-top:0;">No tracked applications yet</p>
+  <p style="margin-bottom:16px;">Save or tailor a role from the <a href="/jobs" style="text-decoration:underline;font-weight:600;">Jobs Feed</a> to populate your pipeline.</p>
+</div>
+{% else %}
+<div class="kanban-board">
+  {% for stage_key, stage_label in stages %}
+  <div class="kanban-col">
+    <div class="kanban-col-header">
+      <span>{{ stage_label }}</span>
+      <span class="badge">{{ by_stage[stage_key] | length }}</span>
+    </div>
+    {% for a in by_stage[stage_key] %}
+    <div class="kanban-card">
+      <a href="/applications/{{ a.id }}" style="font-weight:600;font-size:13.5px;display:block;line-height:1.3;">{{ a.job.title }}</a>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">{{ a.job.company or 'Company' }}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin:7px 0;">
+        <span class="badge">{{ a.job.source }}</span>
+        {% if a.match_score is not none %}<span class="badge badge-success">{{ a.match_score }}%</span>{% endif %}
+      </div>
+      {% if a.notes %}
+      <div style="font-size:12px;color:var(--text-secondary);background:var(--surface-subtle);padding:5px 7px;border-radius:6px;margin-bottom:8px;">
+        {{ a.notes }}
+      </div>
+      {% endif %}
+      <form hx-post="/applications/{{ a.id }}/status" hx-target="#tracker-view" hx-swap="innerHTML" style="margin-bottom:6px;">
+        <input type="hidden" name="view" value="kanban">
+        <select class="input" name="status" onchange="this.form.requestSubmit()" style="padding:4px 7px;font-size:12px;">
+          {% for sk, sl in stages %}
+          <option value="{{ sk }}" {% if sk == a.status %}selected{% endif %}>{{ sl }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+        <div style="display:flex;gap:4px;">
+          <a class="btn btn-ghost btn-sm" href="/applications/{{ a.id }}" style="padding:3px 6px;font-size:11.5px;">Open</a>
+          <a class="btn btn-ghost btn-sm" href="/applications/{{ a.id }}/pdf" style="padding:3px 6px;font-size:11.5px;">PDF</a>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px;font-size:11.5px;color:var(--danger);"
+                hx-delete="/applications/{{ a.id }}?view=kanban" hx-target="#tracker-view" hx-confirm="Remove this application?">×</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

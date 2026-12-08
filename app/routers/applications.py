@@ -48,6 +48,103 @@ def _pdf_filename(app_row: Application) -> str:
     return f"{person}_{comp}_CV.pdf"
 
 
+def _tracker_context(db: Session, view: str = "kanban", status_filter: str = "") -> dict:
+    q = (
+        db.query(Application)
+        .options(joinedload(Application.job), joinedload(Application.base_cv))
+        .order_by(Application.updated_at.desc(), Application.id.desc())
+    )
+    all_apps = q.all()
+    if status_filter and status_filter in {k for k, _ in STAGES}:
+        filtered = [a for a in all_apps if a.status == status_filter]
+    else:
+        filtered = all_apps
+
+    by_stage: dict[str, list[Application]] = {k: [] for k, _ in STAGES}
+    for a in filtered:
+        by_stage.setdefault(a.status, []).append(a)
+
+    metrics = {
+        "total": len(all_apps),
+        "applied": sum(1 for a in all_apps if a.status in {"applied", "interview", "offer", "rejected"}),
+        "interviews": sum(1 for a in all_apps if a.status == "interview"),
+        "offers": sum(1 for a in all_apps if a.status == "offer"),
+    }
+    return {
+        "active_nav": "applications",
+        "view": "table" if view == "table" else "kanban",
+        "status_filter": status_filter,
+        "stages": STAGES,
+        "by_stage": by_stage,
+        "applications": filtered,
+        "metrics": metrics,
+        "toast": None,
+    }
+
+
+@router.get("", response_class=HTMLResponse)
+def tracker_page(
+    request: Request,
+    view: str = "kanban",
+    status: str = "",
+    db: Session = Depends(_db),
+):
+    ctx = _tracker_context(db, view=view, status_filter=status)
+    if request.headers.get("HX-Request") == "true" and request.headers.get("HX-Target") == "tracker-view":
+        tpl = "applications/_table.html" if ctx["view"] == "table" else "applications/_kanban.html"
+        return request.app.state.templates.TemplateResponse(request=request, name=tpl, context=ctx)
+    return request.app.state.templates.TemplateResponse(request=request, name="applications/index.html", context=ctx)
+
+
+@router.post("/{app_id}/status", response_class=HTMLResponse)
+def update_application_status(
+    request: Request,
+    app_id: int,
+    status: str = Form(...),
+    view: str = Form("kanban"),
+    db: Session = Depends(_db),
+):
+    valid_keys = {k for k, _ in STAGES}
+    if status not in valid_keys:
+        raise HTTPException(status_code=400, detail="Invalid stage")
+    app_row = db.query(Application).filter_by(id=app_id).first()
+    if not app_row:
+        raise HTTPException(status_code=404, detail="Application not found")
+    app_row.status = status
+    if status == "applied" and app_row.applied_at is None:
+        app_row.applied_at = utcnow()
+    db.commit()
+
+    ctx = _tracker_context(db, view=view)
+    ctx["toast"] = f"Moved to {status.title()}."
+    ctx["oob_metrics"] = True
+    tpl = "applications/_table.html" if ctx["view"] == "table" else "applications/_kanban.html"
+    return request.app.state.templates.TemplateResponse(request=request, name=tpl, context=ctx)
+
+
+@router.post("/{app_id}/notes", response_class=HTMLResponse)
+def update_application_notes(app_id: int, notes: str = Form(""), db: Session = Depends(_db)):
+    app_row = db.query(Application).filter_by(id=app_id).first()
+    if not app_row:
+        raise HTTPException(status_code=404, detail="Application not found")
+    app_row.notes = notes.strip()
+    db.commit()
+    return HTMLResponse('<span class="badge badge-success">Saved</span>')
+
+
+@router.delete("/{app_id}", response_class=HTMLResponse)
+def delete_application(request: Request, app_id: int, view: str = "kanban", db: Session = Depends(_db)):
+    app_row = db.query(Application).filter_by(id=app_id).first()
+    if app_row:
+        db.delete(app_row)
+        db.commit()
+    ctx = _tracker_context(db, view=view)
+    ctx["toast"] = "Application removed."
+    ctx["oob_metrics"] = True
+    tpl = "applications/_table.html" if ctx["view"] == "table" else "applications/_kanban.html"
+    return request.app.state.templates.TemplateResponse(request=request, name=tpl, context=ctx)
+
+
 @router.post("/tailor")
 async def tailor_and_apply(
     request: Request,
