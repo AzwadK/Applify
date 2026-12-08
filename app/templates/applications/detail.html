@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ app_row.job.title }} — Apply Workspace{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+      <a class="btn btn-ghost btn-sm" href="/applications" style="padding-left:0;">← Applications</a>
+      <span class="badge">{{ app_row.job.source }}</span>
+      <span class="badge badge-accent">{{ app_row.job.category }}</span>
+      <span id="workspace-status-badge">
+        <span class="badge {% if app_row.status in ['applied','interview','offer'] %}badge-success{% else %}badge-accent{% endif %}">
+          {{ app_row.status | title }}
+        </span>
+      </span>
+      {% if app_row.match_score is not none %}
+      <span class="badge badge-success">Match Score: {{ app_row.match_score }}%</span>
+      {% endif %}
+    </div>
+    <h1 class="page-title">{{ app_row.job.title }}</h1>
+    <p class="page-subtitle">
+      {{ app_row.job.company or 'Company' }} · {{ app_row.job.location }}
+      {% if app_row.ai_model_name %} · Tailored with {{ app_row.ai_provider_name }} ({{ app_row.ai_model_name }}){% else %} · Base CV Snapshot{% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="btn" href="/applications/{{ app_row.id }}/pdf">⬇ Download Tailored PDF</a>
+    {% if app_row.job.apply_email %}
+    <button type="button" class="btn btn-primary" hx-get="/applications/{{ app_row.id }}/email-modal" hx-target="#modal-root">
+      ✉ Send Email Application
+    </button>
+    {% endif %}
+    {% if app_row.job.apply_url %}
+    <a class="btn btn-success" href="{{ app_row.job.apply_url }}" target="_blank" rel="noopener"
+       hx-post="/applications/{{ app_row.id }}/mark-applied" hx-target="#workspace-status-badge" hx-swap="innerHTML">
+      Open &amp; Mark Applied ↗
+    </a>
+    {% else %}
+    <button type="button" class="btn btn-success" hx-post="/applications/{{ app_row.id }}/mark-applied" hx-target="#workspace-status-badge">
+      Mark as Applied ✓
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+{% if app_row.missing_keywords_json %}
+<div class="card" style="padding:12px 16px;margin-bottom:16px;">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <strong style="font-size:13px;">Honest JD Gaps (not fabricated into your CV):</strong>
+    {% for kw in app_row.missing_keywords_json %}
+    <span class="badge badge-warning">{{ kw }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2" style="align-items:start;">
+  <div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;">AI Diff Review</h2>
+        <span class="badge">{{ (app_row.diff_items_json or []) | length }} change(s)</span>
+      </div>
+      <div id="diff-container">
+        {% include "applications/_diff.html" %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Edit Packet, Cover Letter &amp; Notes</h2>
+      <form hx-post="/applications/{{ app_row.id }}/edit-tailored" hx-target="#edit-save-status">
+        <div class="field">
+          <label>Tailored Summary</label>
+          <textarea class="input" name="summary" rows="3">{{ cv.summary }}</textarea>
+        </div>
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label>Tailored Cover Letter</label>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('cl-box').value, this)">Copy</button>
+          </div>
+          <textarea id="cl-box" class="input" name="cover_letter_text" rows="5">{{ app_row.cover_letter_text or '' }}</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>PDF Template</label>
+            <select class="input" name="pdf_template">
+              <option value="classic_ats" {% if app_row.pdf_template == 'classic_ats' %}selected{% endif %}>Classic ATS</option>
+              <option value="modern_clean" {% if app_row.pdf_template == 'modern_clean' %}selected{% endif %}>Modern Clean</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Personal Notes</label>
+            <input class="input" name="notes" value="{{ app_row.notes or '' }}" placeholder="Referral, recruiter name, follow-up date...">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="edit-save-status"></span>
+          <button type="submit" class="btn btn-primary btn-sm">Save Edits</button>
+        </div>
+      </form>
+    </div>
+
+    {% if app_row.screening_qa_json %}
+    <div class="card">
+      <h2 class="card-title">Quick-Copy Screening Q&amp;A</h2>
+      {% for qa in app_row.screening_qa_json %}
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+          <strong style="font-size:13px;">{{ qa.question }}</strong>
+          <button type="button" class="btn btn-sm" onclick="copyText({{ qa.answer | tojson }}, this)">Copy</button>
+        </div>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--text-secondary);">{{ qa.answer }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if cvs and providers %}
+    <div class="card">
+      <h2 class="card-title">Re-Tailor with Another CV or Model</h2>
+      <form method="post" action="/applications/tailor">
+        <input type="hidden" name="job_id" value="{{ app_row.job_id }}">
+        <div class="grid-2">
+          <select class="input" name="base_cv_id">
+            {% for c in cvs %}
+            <option value="{{ c.id }}" {% if c.id == app_row.base_cv_id %}selected{% endif %}>{{ c.title }}</option>
+            {% endfor %}
+          </select>
+          <select class="input" name="provider_id">
+            {% for p in providers %}
+            <option value="{{ p.id }}" {% if p.is_default %}selected{% endif %}>{{ p.name }} ({{ p.model_name }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-sm" style="margin-top:10px;" onclick="this.textContent='Re-tailoring...'">Re-Tailor CV</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <div style="position:sticky;top:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>Live ATS CV Preview</strong>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-sm" hx-get="/applications/{{ app_row.id }}/preview?template=classic_ats" hx-target="#app-cv-preview">Classic ATS</button>
+        <button type="button" class="btn btn-sm" hx-get="/applications/{{ app_row.id }}/preview?template=modern_clean" hx-target="#app-cv-preview">Modern Clean</button>
+      </div>
+    </div>
+    <div id="app-cv-preview">
+      {% set template = app_row.pdf_template or 'classic_ats' %}
+      {% include "cvs/_preview.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}

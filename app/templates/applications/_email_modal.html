@@ -1,0 +1,38 @@
+<div class="modal-backdrop" onclick="if(event.target === this) closeOverlays()">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;font-size:18px;">Send Application Email</h2>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeOverlays()">✕</button>
+    </div>
+
+    {% if not smtp_ready %}
+    <div class="alert-error">
+      Configure your SMTP settings in <a href="/settings" style="text-decoration:underline;font-weight:600;">Connections &amp; Settings</a> first to send emails directly.
+    </div>
+    {% endif %}
+
+    <div id="email-send-result"></div>
+
+    <form hx-post="/applications/{{ app_row.id }}/send-email" hx-target="#email-send-result" hx-swap="innerHTML">
+      <div class="field">
+        <label>To Email</label>
+        <input class="input" name="to_email" type="email" value="{{ app_row.job.apply_email or '' }}" required>
+      </div>
+      <div class="field">
+        <label>Subject</label>
+        <input class="input" name="subject" value="{{ default_subject }}" required>
+      </div>
+      <div class="field">
+        <label>Message Body</label>
+        <textarea class="input" name="body" rows="7" required>{{ app_row.cover_letter_text or ('Hello,\n\nPlease find my CV attached for the ' ~ app_row.job.title ~ ' position.\n\nBest regards,') }}</textarea>
+      </div>
+      <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">
+        Attachment: <strong>{{ pdf_name }}</strong> (auto-attached)
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" onclick="closeOverlays()">Close</button>
+        <button type="submit" class="btn btn-primary" {% if not smtp_ready %}disabled{% endif %}>Confirm &amp; Send Email</button>
+      </div>
+    </form>
+  </div>
+</div>

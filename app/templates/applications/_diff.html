@@ -1,0 +1,20 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-success">{{ toast }}</div></div>
+{% endif %}
+{% if not app_row.diff_items_json %}
+<div style="color:var(--text-muted);font-size:13px;padding:8px 0;">
+  No active AI diffs (either using base CV directly or all edits match base text).
+</div>
+{% else %}
+  {% for d in app_row.diff_items_json %}
+  <div class="diff-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <strong style="font-size:13px;">{{ d.target_label }}</strong>
+      <button type="button" class="btn btn-ghost btn-sm" hx-post="/applications/{{ app_row.id }}/revert/{{ d.id }}" hx-target="#diff-container">Revert</button>
+    </div>
+    {% if d.reason %}<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">{{ d.reason }}</div>{% endif %}
+    <div class="diff-before"><strong>Before:</strong> {{ d.before }}</div>
+    <div class="diff-after"><strong>After:</strong> {{ d.after }}</div>
+  </div>
+  {% endfor %}
+{% endif %}

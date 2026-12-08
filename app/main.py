@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.auth import AuthMiddleware, ensure_owner_password_seeded
 from app.config import Settings, get_settings
 from app.db import create_db_engine, init_db
+from app.routers import applications as applications_router
 from app.routers import auth as auth_router
 from app.routers import cvs as cvs_router
 from app.routers import jobs as jobs_router
@@ -66,6 +67,7 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
     app.include_router(settings_router.router)
     app.include_router(cvs_router.router)
     app.include_router(jobs_router.router)
+    app.include_router(applications_router.router)
     return app
 
 
