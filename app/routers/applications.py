@@ -1,4 +1,5 @@
 import copy
+import html
 import re
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -163,9 +164,9 @@ async def tailor_and_apply(
         provider_row, ai_cfg = get_active_ai_config(db, request.app.state.settings.app_secret_key, provider_id=pid)
         result = await tailor_cv_for_job(cv_from_dict(cv_row.content_json), job, ai_cfg)
     except AIProviderError as exc:
-        # Preserve graceful UX if AI fails
+        safe_err = html.escape(str(exc), quote=True)
         return HTMLResponse(
-            f'<div class="alert-error" style="margin:24px;"><strong>AI Tailoring Error:</strong> {exc} '
+            f'<div class="alert-error" style="margin:24px;"><strong>AI Tailoring Error:</strong> {safe_err} '
             f'<br><a href="/settings" style="text-decoration:underline;">Check AI Connections</a> or '
             f'<a href="/jobs" style="text-decoration:underline;">Return to Jobs</a></div>',
             status_code=502,
@@ -213,6 +214,10 @@ def apply_with_base_cv(
     existing.diff_items_json = []
     existing.ai_provider_name = None
     existing.ai_model_name = None
+    existing.match_score = None
+    existing.missing_keywords_json = None
+    existing.cover_letter_text = None
+    existing.screening_qa_json = None
     db.commit()
     db.refresh(existing)
     return RedirectResponse(url=f"/applications/{existing.id}", status_code=303)
@@ -266,8 +271,13 @@ def edit_tailored_content(
     app_row.pdf_template = pdf_template if pdf_template in {"classic_ats", "modern_clean"} else "classic_ats"
     app_row.notes = notes
     db.commit()
+    preview_html = request.app.state.templates.get_template("cvs/_preview.html").render(
+        cv=_effective_cv(app_row),
+        template=app_row.pdf_template,
+    )
     return HTMLResponse(
         '<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-success">Saved edits to tailored packet.</div></div>'
+        f'<div id="app-cv-preview" hx-swap-oob="innerHTML">{preview_html}</div>'
         '<span class="badge badge-success">Saved</span>'
     )
 
@@ -293,6 +303,9 @@ def revert_diff_item(request: Request, app_id: int, diff_id: str, db: Session = 
         for exp in cv_data.get("experience", []):
             if exp.get("id") == tid and bidx is not None and 0 <= bidx < len(exp.get("bullets", [])):
                 exp["bullets"][bidx] = before_text
+    elif sec == "skills":
+        if app_row.base_cv and app_row.base_cv.content_json:
+            cv_data["skills"] = copy.deepcopy(app_row.base_cv.content_json.get("skills", []))
     elif sec == "project":
         tid = target.get("target_id")
         bidx = target.get("bullet_index")
@@ -306,7 +319,13 @@ def revert_diff_item(request: Request, app_id: int, diff_id: str, db: Session = 
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="applications/_diff.html",
-        context={"app_row": app_row, "toast": "Reverted change back to base CV."},
+        context={
+            "app_row": app_row,
+            "cv": _effective_cv(app_row),
+            "oob_preview": True,
+            "oob_summary": sec == "summary",
+            "toast": "Reverted change back to base CV.",
+        },
     )
 
 
@@ -413,7 +432,7 @@ async def send_email_application(
             pdf_filename=_pdf_filename(app_row),
         )
     except EmailSendError as exc:
-        safe = str(exc).replace("<", "&lt;").replace(">", "&gt;")
+        safe = html.escape(str(exc), quote=True)
         return HTMLResponse(f'<div class="alert-error">{safe}</div>', status_code=400)
 
     app_row.status = "applied"

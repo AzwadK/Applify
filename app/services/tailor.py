@@ -96,6 +96,23 @@ def _compute_real_diffs(base_cv: CVContent, tailored_cv: CVContent, ai_reasons: 
                 )
                 idx += 1
 
+    base_skills_flat = [f"{g.category}: {', '.join(g.items)}" for g in base_cv.skills if g.items]
+    tailored_skills_flat = [f"{g.category}: {', '.join(g.items)}" for g in tailored_cv.skills if g.items]
+    if base_skills_flat != tailored_skills_flat:
+        diffs.append(
+            DiffItem(
+                id=f"diff-{idx}",
+                section="skills",
+                target_id="skills",
+                bullet_index=None,
+                target_label="Skills Ordering",
+                before="\n".join(base_skills_flat),
+                after="\n".join(tailored_skills_flat),
+                reason=ai_reasons.get("skills", "Reordered existing skills to prioritize JD matches."),
+            )
+        )
+        idx += 1
+
     return diffs
 
 
@@ -107,19 +124,33 @@ def _merge_grounded_cv(base_cv: CVContent, payload: dict[str, Any]) -> CVContent
     if isinstance(new_summary, str) and new_summary.strip():
         merged.summary = new_summary.strip()
 
-    # Skills: allow reordering/regrouping, keep only skills present in base CV or clean phrasing
+    # Skills: strictly constrain items to skills already present in base_cv (case-insensitive)
+    base_skill_lookup = {
+        item.strip().lower(): item.strip()
+        for g in base_cv.skills
+        for item in g.items
+        if item.strip()
+    }
     raw_skills = payload.get("skills")
-    if isinstance(raw_skills, list) and raw_skills:
+    if isinstance(raw_skills, list) and raw_skills and base_skill_lookup:
         parsed_skills: list[SkillGroup] = []
+        seen_lower: set[str] = set()
         for g in raw_skills:
             if isinstance(g, dict) and isinstance(g.get("items"), list):
-                items = [str(i).strip() for i in g["items"] if str(i).strip()]
-                if items:
-                    parsed_skills.append(SkillGroup(category=str(g.get("category") or "Skills").strip(), items=items))
+                kept_items: list[str] = []
+                for raw_item in g["items"]:
+                    key = str(raw_item).strip().lower()
+                    if key in base_skill_lookup and key not in seen_lower:
+                        kept_items.append(base_skill_lookup[key])
+                        seen_lower.add(key)
+                if kept_items:
+                    parsed_skills.append(
+                        SkillGroup(category=str(g.get("category") or "Skills").strip(), items=kept_items)
+                    )
         if parsed_skills:
             merged.skills = parsed_skills
 
-    # Experience: ONLY allow updating bullets of existing roles matched by id (preserving company, role, dates, location)
+    # Experience: ONLY update existing bullets 1-to-1 (preserving company, role, dates, location, bullet count)
     raw_exp = payload.get("experience")
     if isinstance(raw_exp, list):
         by_id = {str(item.get("id")): item for item in raw_exp if isinstance(item, dict) and item.get("id")}
@@ -127,12 +158,15 @@ def _merge_grounded_cv(base_cv: CVContent, payload: dict[str, Any]) -> CVContent
             cand = by_id.get(orig.id)
             if cand is None and idx < len(raw_exp) and isinstance(raw_exp[idx], dict):
                 cand = raw_exp[idx]
-            if cand and isinstance(cand.get("bullets"), list):
+            if cand and isinstance(cand.get("bullets"), list) and orig.bullets:
                 clean_bullets = [str(b).strip() for b in cand["bullets"] if str(b).strip()]
                 if clean_bullets:
-                    orig.bullets = clean_bullets[: max(len(orig.bullets), len(clean_bullets))]
+                    updated = list(orig.bullets)
+                    for b_idx in range(min(len(orig.bullets), len(clean_bullets))):
+                        updated[b_idx] = clean_bullets[b_idx]
+                    orig.bullets = updated
 
-    # Projects: ONLY allow updating bullets of existing projects
+    # Projects: ONLY update existing bullets 1-to-1
     raw_proj = payload.get("projects")
     if isinstance(raw_proj, list):
         by_id = {str(item.get("id")): item for item in raw_proj if isinstance(item, dict) and item.get("id")}
@@ -140,10 +174,13 @@ def _merge_grounded_cv(base_cv: CVContent, payload: dict[str, Any]) -> CVContent
             cand = by_id.get(orig.id)
             if cand is None and idx < len(raw_proj) and isinstance(raw_proj[idx], dict):
                 cand = raw_proj[idx]
-            if cand and isinstance(cand.get("bullets"), list):
+            if cand and isinstance(cand.get("bullets"), list) and orig.bullets:
                 clean_bullets = [str(b).strip() for b in cand["bullets"] if str(b).strip()]
                 if clean_bullets:
-                    orig.bullets = clean_bullets
+                    updated = list(orig.bullets)
+                    for b_idx in range(min(len(orig.bullets), len(clean_bullets))):
+                        updated[b_idx] = clean_bullets[b_idx]
+                    orig.bullets = updated
 
     return merged
 

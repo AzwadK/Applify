@@ -361,7 +361,7 @@ def duplicate_cv(cv_id: int, db: Session = Depends(_db)):
     if not row:
         raise HTTPException(status_code=404, detail="CV not found")
     copy_row = CVProfile(
-        title=f"{row.title} (Copy)",
+        title=f"{row.title[:150]} (Copy)"[:160],
         category=row.category,
         is_default_for_category=False,
         is_global_default=False,

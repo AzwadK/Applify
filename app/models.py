@@ -97,7 +97,7 @@ class JobListing(Base):
     tags_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     salary_text: Mapped[str | None] = mapped_column(String(160), nullable=True)
     description_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    apply_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    apply_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     apply_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

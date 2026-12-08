@@ -1,6 +1,15 @@
 {% if toast %}
 <div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-success">{{ toast }}</div></div>
 {% endif %}
+{% if oob_preview and cv %}
+<div id="app-cv-preview" hx-swap-oob="innerHTML">
+  {% set template = app_row.pdf_template or 'classic_ats' %}
+  {% include "cvs/_preview.html" %}
+</div>
+{% endif %}
+{% if oob_summary and cv %}
+<textarea id="summary-input" class="input" name="summary" rows="3" hx-swap-oob="outerHTML">{{ cv.summary }}</textarea>
+{% endif %}
 {% if not app_row.diff_items_json %}
 <div style="color:var(--text-muted);font-size:13px;padding:8px 0;">
   No active AI diffs (either using base CV directly or all edits match base text).

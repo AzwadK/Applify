@@ -94,7 +94,7 @@
       <div style="margin-top:14px;font-size:12.5px;color:var(--text-muted);">
         Also found on:
         {% for alt in job.alternate_sources_json %}
-          {% if alt.url %}<a href="{{ alt.url }}" target="_blank" rel="noopener" style="text-decoration:underline;margin-right:8px;">{{ alt.source }}</a>{% endif %}
+          {% if alt.url and alt.url.startswith(('http://', 'https://')) %}<a href="{{ alt.url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;margin-right:8px;">{{ alt.source }}</a>{% endif %}
         {% endfor %}
       </div>
       {% endif %}
@@ -111,8 +111,8 @@
         {% if job.apply_email %}
         <span class="badge badge-accent">{{ job.apply_email }}</span>
         {% endif %}
-        {% if job.apply_url %}
-        <a class="btn btn-sm" href="{{ job.apply_url }}" target="_blank" rel="noopener">View Original Listing ↗</a>
+        {% if job.apply_url and job.apply_url.startswith(('http://', 'https://')) %}
+        <a class="btn btn-sm" href="{{ job.apply_url }}" target="_blank" rel="noopener noreferrer">View Original Listing ↗</a>
         {% endif %}
       </div>
     </div>

@@ -44,6 +44,14 @@
     if (e.key === "Escape") window.closeOverlays();
   });
 
+  document.body.addEventListener("htmx:beforeSwap", function (evt) {
+    const status = evt.detail.xhr.status;
+    if (status === 400 || status === 422 || status === 502) {
+      evt.detail.shouldSwap = true;
+      evt.detail.isError = false;
+    }
+  });
+
   document.body.addEventListener("htmx:afterSwap", function () {
     document.querySelectorAll("#toast-container .toast").forEach(function (el) {
       if (!el.dataset.bound) {

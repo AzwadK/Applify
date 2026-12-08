@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -88,6 +89,19 @@ def sanitize_description(html_or_text: str) -> str:
     return parser.get_text()[:25000]
 
 
+def sanitize_url(url: str | None) -> str | None:
+    if not url:
+        return None
+    cleaned = url.strip()
+    try:
+        parsed = urlsplit(cleaned)
+    except ValueError:
+        return None
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return None
+    return cleaned
+
+
 def extract_apply_email(text: str, apply_url: str | None = None) -> str | None:
     if apply_url and apply_url.lower().startswith("mailto:"):
         addr = apply_url[7:].split("?", 1)[0].strip()
@@ -160,7 +174,7 @@ async def fetch_remoteok(client: httpx.AsyncClient, config: dict, secret: str) -
                 tags=tags[:12],
                 salary_text=salary,
                 description_text=desc,
-                apply_url=apply_url or None,
+                apply_url=sanitize_url(apply_url),
                 apply_email=extract_apply_email(desc, apply_url),
                 published_at=_parse_dt(item.get("date") or item.get("epoch")),
             )
@@ -194,7 +208,7 @@ async def fetch_remotive(client: httpx.AsyncClient, config: dict, secret: str) -
                 tags=tags[:12],
                 salary_text=str(item.get("salary") or "").strip() or None,
                 description_text=desc,
-                apply_url=url or None,
+                apply_url=sanitize_url(url),
                 apply_email=extract_apply_email(desc, url),
                 published_at=_parse_dt(item.get("publication_date")),
             )
@@ -271,7 +285,7 @@ async def fetch_jobicy(client: httpx.AsyncClient, config: dict, secret: str) -> 
                 tags=tags[:12],
                 salary_text=salary,
                 description_text=desc,
-                apply_url=url or None,
+                apply_url=sanitize_url(url),
                 apply_email=extract_apply_email(desc, url),
                 published_at=_parse_dt(item.get("pubDate")),
             )
@@ -308,7 +322,7 @@ async def fetch_himalayas(client: httpx.AsyncClient, config: dict, secret: str) 
                 tags=cats[:12],
                 salary_text=salary,
                 description_text=desc,
-                apply_url=url or None,
+                apply_url=sanitize_url(url),
                 apply_email=extract_apply_email(desc, url),
                 published_at=_parse_dt(item.get("pubDate")),
             )
@@ -386,7 +400,7 @@ async def fetch_wwr(client: httpx.AsyncClient, config: dict, secret: str) -> lis
                 tags=[raw_cat] if raw_cat else [],
                 salary_text=None,
                 description_text=desc,
-                apply_url=link or None,
+                apply_url=sanitize_url(link),
                 apply_email=extract_apply_email(desc, link),
                 published_at=_parse_dt(item.findtext("pubDate")),
             )
@@ -474,7 +488,7 @@ async def fetch_jsearch(client: httpx.AsyncClient, config: dict, secret: str) ->
                 tags=[p for p in [item.get("job_publisher"), country] if p],
                 salary_text=None,
                 description_text=desc,
-                apply_url=apply_url or None,
+                apply_url=sanitize_url(apply_url),
                 apply_email=extract_apply_email(desc, apply_url),
                 published_at=_parse_dt(item.get("job_posted_at_datetime_utc")),
             )

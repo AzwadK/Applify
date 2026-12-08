@@ -13,6 +13,7 @@ from app.services.job_sources import (
     build_canonical_key,
     extract_apply_email,
     sanitize_description,
+    sanitize_url,
 )
 
 TITLE_RE = re.compile(r"<title[^>]*>([\s\S]*?)</title>", re.IGNORECASE)
@@ -80,8 +81,9 @@ def create_manual_job(
     clean_desc = sanitize_description(description)
     clean_title = title.strip()[:300] or "Untitled Role"
     clean_company = company.strip()[:200]
-    clean_url = (apply_url or "").strip() or None
-    detected_email = (apply_email or "").strip() or extract_apply_email(clean_desc, clean_url)
+    raw_url = (apply_url or "").strip() or None
+    clean_url = sanitize_url(raw_url)
+    detected_email = ((apply_email or "").strip() or extract_apply_email(clean_desc, raw_url) or "")[:255] or None
     resolved_cat = category.strip() if category and category.strip() else normalize_category("", clean_title, [])
     row = JobListing(
         source="manual",
@@ -90,7 +92,7 @@ def create_manual_job(
         alternate_sources_json=[],
         title=clean_title,
         company=clean_company,
-        location=location.strip() or ("Remote" if is_remote else "Not specified"),
+        location=(location.strip() or ("Remote" if is_remote else "Not specified"))[:200],
         is_remote=is_remote,
         category=resolved_cat,
         tags_json=["Manual"],

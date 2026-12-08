@@ -220,13 +220,13 @@ async def list_models(config: AIConfig, timeout: float = 15.0) -> list[str]:
                 return sorted(set(models))
 
             if ptype == "anthropic":
+                if not config.api_key:
+                    raise AIProviderError("Anthropic API key is required.")
                 curated = [
                     "claude-sonnet-4-20250514",
                     "claude-3-7-sonnet-latest",
                     "claude-3-5-haiku-latest",
                 ]
-                if not config.api_key:
-                    return curated
                 resp = await client.get(
                     f"{base}/models",
                     headers={"x-api-key": config.api_key, "anthropic-version": "2023-06-01"},
@@ -234,7 +234,9 @@ async def list_models(config: AIConfig, timeout: float = 15.0) -> list[str]:
                 if resp.status_code == 200:
                     data = [m.get("id", "") for m in resp.json().get("data", []) if m.get("id")]
                     return data or curated
-                return curated
+                if resp.status_code == 404:
+                    return curated
+                raise AIProviderError(f"Anthropic auth/API error ({resp.status_code}): {resp.text[:180]}")
 
             headers = {}
             if config.api_key:

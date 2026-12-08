@@ -29,9 +29,9 @@
       ✉ Send Email Application
     </button>
     {% endif %}
-    {% if app_row.job.apply_url %}
-    <a class="btn btn-success" href="{{ app_row.job.apply_url }}" target="_blank" rel="noopener"
-       hx-post="/applications/{{ app_row.id }}/mark-applied" hx-target="#workspace-status-badge" hx-swap="innerHTML">
+    {% if app_row.job.apply_url and app_row.job.apply_url.startswith(('http://', 'https://')) %}
+    <a class="btn btn-success" href="{{ app_row.job.apply_url }}" target="_blank" rel="noopener noreferrer"
+       onclick="htmx.ajax('POST', '/applications/{{ app_row.id }}/mark-applied', {target:'#workspace-status-badge', swap:'innerHTML'})">
       Open &amp; Mark Applied ↗
     </a>
     {% else %}
@@ -70,7 +70,7 @@
       <form hx-post="/applications/{{ app_row.id }}/edit-tailored" hx-target="#edit-save-status">
         <div class="field">
           <label>Tailored Summary</label>
-          <textarea class="input" name="summary" rows="3">{{ cv.summary }}</textarea>
+          <textarea id="summary-input" class="input" name="summary" rows="3">{{ cv.summary }}</textarea>
         </div>
         <div class="field">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -106,7 +106,7 @@
       <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
           <strong style="font-size:13px;">{{ qa.question }}</strong>
-          <button type="button" class="btn btn-sm" onclick="copyText({{ qa.answer | tojson }}, this)">Copy</button>
+          <button type="button" class="btn btn-sm" data-copy="{{ qa.answer }}" onclick="copyText(this.dataset.copy, this)">Copy</button>
         </div>
         <p style="margin:6px 0 0;font-size:13px;color:var(--text-secondary);">{{ qa.answer }}</p>
       </div>

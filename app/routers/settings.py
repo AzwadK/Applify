@@ -1,3 +1,5 @@
+import html
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
@@ -225,7 +227,7 @@ async def test_provider_endpoint(request: Request, provider_id: int, db: Session
     )
     ok, msg = await test_connection(cfg)
     cls = "badge-success" if ok else "badge-danger"
-    safe = msg.replace("<", "&lt;").replace(">", "&gt;")
+    safe = html.escape(msg, quote=True)
     return HTMLResponse(f'<span class="badge {cls}">{safe}</span>')
 
 
@@ -244,14 +246,14 @@ async def fetch_provider_models(request: Request, provider_id: int, db: Session 
     try:
         models = await list_models(cfg)
         options = "".join(
-            f'<option value="{m}" {"selected" if m == row.model_name else ""}>{m}</option>'
+            f'<option value="{html.escape(m, quote=True)}" {"selected" if m == row.model_name else ""}>{html.escape(m, quote=True)}</option>'
             for m in models[:60]
         )
         return HTMLResponse(
             f'<select class="input" name="model_name" style="margin-top:6px;">{options}</select>'
         )
     except AIProviderError as exc:
-        safe = str(exc).replace("<", "&lt;").replace(">", "&gt;")
+        safe = html.escape(str(exc), quote=True)
         return HTMLResponse(f'<span class="badge badge-danger">{safe}</span>')
 
 
@@ -338,9 +340,10 @@ async def test_smtp(request: Request, db: Session = Depends(_db)):
             subject="Applify SMTP test",
             body="Your Applify SMTP connection is working!",
         )
-        return HTMLResponse(f'<div class="alert-success">Test email sent to {row.smtp_from_email}.</div>')
+        safe_email = html.escape(row.smtp_from_email, quote=True)
+        return HTMLResponse(f'<div class="alert-success">Test email sent to {safe_email}.</div>')
     except EmailSendError as exc:
-        safe = str(exc).replace("<", "&lt;").replace(">", "&gt;")
+        safe = html.escape(str(exc), quote=True)
         return HTMLResponse(f'<div class="alert-error">{safe}</div>')
 
 
