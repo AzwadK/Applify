@@ -1,0 +1,63 @@
+{% if toast %}
+<div id="toast-container" hx-swap-oob="beforeend"><div class="toast toast-{{ toast_kind or 'success' }}">{{ toast }}</div></div>
+{% endif %}
+{% if close_modal %}
+<div id="modal-root" hx-swap-oob="innerHTML"></div>
+{% endif %}
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--text-muted);font-size:13px;">
+  <span>Showing {{ jobs | length }} of {{ total }} job{{ '' if total == 1 else 's' }}</span>
+</div>
+
+{% if not jobs %}
+<div class="empty-state">
+  <p style="font-size:15px;font-weight:600;color:var(--text);margin-top:0;">No jobs match your filters yet</p>
+  <p style="margin-bottom:16px;">Click <strong>Refresh Feeds</strong> to pull fresh international listings from 7+ boards, or use <strong>+ Quick Import</strong> to paste any job URL.</p>
+</div>
+{% else %}
+<div class="job-list">
+  {% for job in jobs %}
+  <div class="job-card" id="job-row-{{ job.id }}" hx-get="/jobs/{{ job.id }}/drawer" hx-target="#drawer-root" hx-swap="innerHTML">
+    <div style="min-width:0;flex:1;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h3 class="job-title">{{ job.title }}</h3>
+        {% if job.application %}
+        <span class="badge {% if job.application.status in ['applied','interview','offer'] %}badge-success{% else %}badge-accent{% endif %}">
+          {{ job.application.status | title }}
+        </span>
+        {% endif %}
+      </div>
+      <div class="job-company">{{ job.company or 'Company' }}</div>
+      <div class="job-meta">
+        <span>{{ job.location }}</span>
+        {% if job.is_remote %}<span class="badge badge-success">Remote</span>{% endif %}
+        <span class="badge">{{ job.category }}</span>
+        <span class="badge">{{ job.source }}</span>
+        {% if job.salary_text %}<span class="badge badge-warning">{{ job.salary_text }}</span>{% endif %}
+        {% if job.apply_email %}<span class="badge badge-accent">Email Apply</span>{% endif %}
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;" onclick="event.stopPropagation();">
+      <span id="save-state-{{ job.id }}"></span>
+      <button type="button" class="btn btn-sm" hx-post="/jobs/{{ job.id }}/save" hx-target="#save-state-{{ job.id }}">
+        {% if job.application %}Saved{% else %}Save{% endif %}
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" hx-get="/jobs/{{ job.id }}/drawer" hx-target="#drawer-root">
+        Tailor &amp; Apply
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" hx-post="/jobs/{{ job.id }}/dismiss" hx-target="#job-row-{{ job.id }}" hx-swap="outerHTML" title="Hide job">×</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if has_more %}
+<div style="text-align:center;margin-top:16px;">
+  <button type="button" class="btn"
+          hx-get="/jobs?q={{ q | urlencode }}&category={{ category | urlencode }}&location={{ location | urlencode }}&source={{ source | urlencode }}&remote={{ remote }}&saved_only={{ saved_only }}&page={{ page + 1 }}"
+          hx-target="#jobs-list" hx-swap="innerHTML">
+    Next Page →
+  </button>
+</div>
+{% endif %}
+{% endif %}

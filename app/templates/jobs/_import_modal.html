@@ -1,0 +1,72 @@
+<div class="modal-backdrop" onclick="if(event.target === this) closeOverlays()">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;font-size:18px;">Quick Import Job</h2>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeOverlays()">✕</button>
+    </div>
+
+    <form hx-post="/jobs/import-url" hx-target="#modal-root" hx-swap="innerHTML" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+      <div class="field" style="margin-bottom:8px;">
+        <label>Fetch from Job URL (company careers, Greenhouse, Lever, etc.)</label>
+        <div style="display:flex;gap:8px;">
+          <input class="input" name="url" value="{{ raw_url or '' }}" placeholder="https://company.com/careers/role" required>
+          <button type="submit" class="btn">Fetch</button>
+        </div>
+      </div>
+    </form>
+
+    {% if error %}
+    <div class="alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form hx-post="/jobs/import-manual" hx-target="#jobs-list" hx-swap="innerHTML">
+      <div class="grid-2">
+        <div class="field">
+          <label>Job Title *</label>
+          <input class="input" name="title" value="{{ prefill.title if prefill else '' }}" required placeholder="Senior Backend Engineer">
+        </div>
+        <div class="field">
+          <label>Company</label>
+          <input class="input" name="company" value="{{ prefill.company if prefill else '' }}" placeholder="Acme Corp">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Category</label>
+          <select class="input" name="category">
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if prefill and prefill.category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Location</label>
+          <input class="input" name="location" value="{{ prefill.location if prefill else 'Worldwide' }}">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Apply URL</label>
+          <input class="input" name="apply_url" value="{{ prefill.apply_url if prefill else (raw_url or '') }}" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label>Apply Email (optional)</label>
+          <input class="input" name="apply_email" value="{{ prefill.apply_email if prefill else '' }}" placeholder="jobs@company.com">
+        </div>
+      </div>
+      <div class="field">
+        <label>Job Description</label>
+        <textarea class="input" name="description" rows="5" placeholder="Paste the full job description here for best AI CV tailoring...">{{ prefill.description_text if prefill else '' }}</textarea>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+          <input type="checkbox" name="is_remote" {% if not prefill or prefill.is_remote %}checked{% endif %}> Remote role
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" onclick="closeOverlays()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Job to Feed</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

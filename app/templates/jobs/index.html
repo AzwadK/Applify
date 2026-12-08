@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Jobs Feed — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">International Jobs Feed</h1>
+    <p class="page-subtitle">Browse aggregated global roles by category, click any role to tailor your CV in 1 click, or import any URL.</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" hx-get="/jobs/import-modal" hx-target="#modal-root" hx-swap="innerHTML">+ Quick Import</button>
+    <button type="button" class="btn btn-primary" hx-post="/jobs/refresh" hx-target="#jobs-list" hx-swap="innerHTML" hx-indicator="#sync-spin">
+      <span id="sync-spin" class="htmx-indicator"><span class="spinner"></span></span>
+      Refresh Feeds
+    </button>
+  </div>
+</div>
+
+<form id="jobs-filter-form" hx-get="/jobs" hx-target="#jobs-list" hx-swap="innerHTML" hx-trigger="change, keyup delay:250ms from:#q-input, keyup delay:250ms from:#loc-input">
+  <input type="hidden" name="category" id="cat-hidden" value="{{ category }}">
+  <div class="card" style="padding:14px 16px;">
+    <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr auto auto;gap:10px;align-items:center;">
+      <input id="q-input" class="input" name="q" value="{{ q }}" placeholder="Search title, company, stack (Python, React, AI...)">
+      <input id="loc-input" class="input" name="location" value="{{ location }}" placeholder="Location / country (Worldwide, Germany, UK...)">
+      <select class="input" name="source">
+        <option value="">All Sources</option>
+        <option value="manual" {% if source == 'manual' %}selected{% endif %}>Manual Import</option>
+        {% for s in sources %}
+        <option value="{{ s.source_key }}" {% if source == s.source_key %}selected{% endif %}>{{ s.display_name }}</option>
+        {% endfor %}
+      </select>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer;">
+        <input type="checkbox" name="remote" value="1" {% if remote %}checked{% endif %}> Remote only
+      </label>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;cursor:pointer;">
+        <input type="checkbox" name="saved_only" value="1" {% if saved_only %}checked{% endif %}> Tracked
+      </label>
+    </div>
+
+    <div class="chips" style="margin:12px 0 0;">
+      {% for cat in categories %}
+      <button type="button"
+              class="chip {% if category == cat %}active{% endif %}"
+              onclick="selectCategoryChip(this, '{{ cat }}')">
+        {{ cat }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</form>
+
+<div id="jobs-list" style="margin-top:16px;">
+  {% include "jobs/_list.html" %}
+</div>
+
+<script>
+function selectCategoryChip(btn, cat) {
+  document.getElementById("cat-hidden").value = cat;
+  document.querySelectorAll(".chips .chip").forEach(el => el.classList.remove("active"));
+  btn.classList.add("active");
+  htmx.trigger("#jobs-filter-form", "change");
+}
+</script>
+{% endblock %}

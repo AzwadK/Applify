@@ -1,0 +1,120 @@
+<div class="drawer-backdrop" onclick="if(event.target === this) closeOverlays()">
+  <div class="drawer-panel">
+    <div class="drawer-header">
+      <div style="min-width:0;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+          <span class="badge">{{ job.source }}</span>
+          <span class="badge badge-accent">{{ job.category }}</span>
+          {% if job.is_remote %}<span class="badge badge-success">Remote</span>{% endif %}
+          {% if job.application %}
+          <span class="badge badge-success">Status: {{ job.application.status | title }}</span>
+          {% endif %}
+        </div>
+        <h2 style="margin:0;font-size:19px;line-height:1.3;">{{ job.title }}</h2>
+        <div style="color:var(--text-secondary);font-size:13.5px;margin-top:2px;">
+          {{ job.company or 'Company' }} · {{ job.location }}
+          {% if job.salary_text %} · <strong>{{ job.salary_text }}</strong>{% endif %}
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeOverlays()">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      {% if job.application %}
+      <div class="alert-success" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span>Application already exists ({{ job.application.status | title }}).</span>
+        <a class="btn btn-sm btn-primary" href="/applications/{{ job.application.id }}">Open Workspace →</a>
+      </div>
+      {% endif %}
+
+      <div class="card" style="padding:14px;margin-bottom:16px;">
+        <h3 class="card-title" style="margin-bottom:10px;">1-Click Tailor &amp; Apply Setup</h3>
+        {% if not cvs %}
+        <div class="alert-error">
+          Create or import a base CV first in <a href="/cvs" style="text-decoration:underline;font-weight:600;">CV Manager</a>.
+        </div>
+        {% else %}
+        <form id="drawer-tailor-form" method="post" action="/applications/tailor">
+          <input type="hidden" name="job_id" value="{{ job.id }}">
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label>Base CV (auto-matched by category)</label>
+              <select class="input" name="base_cv_id" required>
+                {% for cv in cvs %}
+                <option value="{{ cv.id }}" {% if cv.id == selected_cv_id %}selected{% endif %}>
+                  {{ cv.title }} ({{ cv.category }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>AI Provider / Model</label>
+              <select class="input" name="provider_id">
+                {% if not providers %}
+                <option value="">No AI connected (use Base CV below)</option>
+                {% else %}
+                {% for p in providers %}
+                <option value="{{ p.id }}" {% if p.is_default %}selected{% endif %}>
+                  {{ p.name }} — {{ p.model_name }}
+                </option>
+                {% endfor %}
+                {% endif %}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            {% if providers %}
+            <button type="submit" class="btn btn-primary" onclick="this.textContent='Tailoring CV with AI...'">
+              ✦ Tailor CV &amp; Open Apply Pack
+            </button>
+            {% else %}
+            <a class="btn btn-primary" href="/settings">Connect AI Key (Gemini / Ollama)</a>
+            {% endif %}
+            <button type="submit" formaction="/applications/apply-base" class="btn">
+              Apply with Base CV (No AI)
+            </button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if job.tags_json %}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        {% for tag in job.tags_json %}
+        <span class="badge">{{ tag }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <h3 class="card-title">Job Description</h3>
+      <div class="desc-box">{{ job.description_text or 'No description provided.' }}</div>
+
+      {% if job.alternate_sources_json %}
+      <div style="margin-top:14px;font-size:12.5px;color:var(--text-muted);">
+        Also found on:
+        {% for alt in job.alternate_sources_json %}
+          {% if alt.url %}<a href="{{ alt.url }}" target="_blank" rel="noopener" style="text-decoration:underline;margin-right:8px;">{{ alt.source }}</a>{% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="drawer-footer">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="drawer-save-msg"></span>
+        <button type="button" class="btn btn-sm" hx-post="/jobs/{{ job.id }}/save" hx-target="#drawer-save-msg">
+          {% if job.application %}Toggle Save{% else %}Save for Later{% endif %}
+        </button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        {% if job.apply_email %}
+        <span class="badge badge-accent">{{ job.apply_email }}</span>
+        {% endif %}
+        {% if job.apply_url %}
+        <a class="btn btn-sm" href="{{ job.apply_url }}" target="_blank" rel="noopener">View Original Listing ↗</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
