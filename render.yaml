@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: applify
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APPLIFY_ENV
+        value: production
+      - key: APP_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: APPLIFY_PASSWORD
+        sync: false
