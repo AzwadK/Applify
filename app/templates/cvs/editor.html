@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ cv_row.title if cv_row else 'New CV' }} — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ cv_row.title if cv_row else 'Create Structured CV' }}</h1>
+    <p class="page-subtitle">Clean structured fields ensure AI tailoring never breaks your ATS layout.</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn" href="/cvs">← Back to CVs</a>
+    {% if cv_row %}
+    <a class="btn" href="/cvs/{{ cv_row.id }}/pdf?template=classic_ats">Classic ATS PDF</a>
+    <a class="btn" href="/cvs/{{ cv_row.id }}/pdf?template=modern_clean">Modern Clean PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if notice %}
+<div class="alert-success">{{ notice }}</div>
+{% endif %}
+
+<div class="grid-2" style="align-items:start;">
+  <form method="post" action="{{ action_url }}">
+    <div class="card">
+      <h2 class="card-title">Profile Settings</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label>CV Title</label>
+          <input class="input" name="title" value="{{ cv_row.title if cv_row else '' }}" placeholder="e.g. Backend Engineer CV" required>
+        </div>
+        <div class="field">
+          <label>Job Category</label>
+          <select class="input" name="category">
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if cv_row and cv_row.category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+          <input type="checkbox" name="is_default_for_category" {% if not cv_row or cv_row.is_default_for_category %}checked{% endif %}>
+          Default for this category
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+          <input type="checkbox" name="is_global_default" {% if cv_row and cv_row.is_global_default %}checked{% endif %}>
+          Global fallback default
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Basics &amp; Contact</h2>
+      <div class="grid-2">
+        <div class="field"><label>Full Name</label><input class="input" name="full_name" value="{{ cv.basics.full_name }}" required></div>
+        <div class="field"><label>Headline</label><input class="input" name="headline" value="{{ cv.basics.headline }}" placeholder="Senior Software Engineer"></div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>Email</label><input class="input" name="email" value="{{ cv.basics.email }}"></div>
+        <div class="field"><label>Phone</label><input class="input" name="phone" value="{{ cv.basics.phone }}"></div>
+        <div class="field"><label>Location</label><input class="input" name="location" value="{{ cv.basics.location }}" placeholder="Remote / City, Country"></div>
+      </div>
+      <div class="field">
+        <label>Links (one per line: <code>Label | https://...</code>)</label>
+        <textarea class="input" name="links_text" rows="2">{% for l in cv.basics.links %}{{ l.label }} | {{ l.url }}
+{% endfor %}</textarea>
+      </div>
+      <div class="field">
+        <label>Professional Summary</label>
+        <textarea class="input" name="summary" rows="3">{{ cv.summary }}</textarea>
+      </div>
+      <div class="field">
+        <label>Skills (one group per line: <code>Category: Skill 1, Skill 2</code>)</label>
+        <textarea class="input" name="skills_text" rows="3" placeholder="Languages: Python, TypeScript, SQL">{% for g in cv.skills %}{{ g.category }}: {{ g.items | join(', ') }}
+{% endfor %}</textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;">Experience</h2>
+        <button type="button" class="btn btn-sm" onclick="addExpRow()">+ Add Role</button>
+      </div>
+      <div id="exp-rows">
+        {% set exp_list = cv.experience if cv.experience else [{'id':'','company':'','role':'','location':'','start_date':'','end_date':'','bullets':[]}] %}
+        {% for e in exp_list %}
+        <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+          <input type="hidden" name="exp_id" value="{{ e.id }}">
+          <div class="grid-2">
+            <div class="field"><label>Role / Title</label><input class="input" name="exp_role" value="{{ e.role }}"></div>
+            <div class="field"><label>Company</label><input class="input" name="exp_company" value="{{ e.company }}"></div>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label>Location</label><input class="input" name="exp_location" value="{{ e.location }}"></div>
+            <div class="field"><label>Start</label><input class="input" name="exp_start" value="{{ e.start_date }}" placeholder="2022-01"></div>
+            <div class="field"><label>End</label><input class="input" name="exp_end" value="{{ e.end_date }}" placeholder="Present"></div>
+          </div>
+          <div class="field" style="margin-bottom:6px;">
+            <label>Impact Bullets (one per line)</label>
+            <textarea class="input" name="exp_bullets" rows="3">{{ e.bullets | join('\n') }}</textarea>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;">Projects</h2>
+        <button type="button" class="btn btn-sm" onclick="addProjRow()">+ Add Project</button>
+      </div>
+      <div id="proj-rows">
+        {% for p in cv.projects %}
+        <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+          <input type="hidden" name="proj_id" value="{{ p.id }}">
+          <div class="grid-3">
+            <div class="field"><label>Name</label><input class="input" name="proj_name" value="{{ p.name }}"></div>
+            <div class="field"><label>URL</label><input class="input" name="proj_url" value="{{ p.url }}"></div>
+            <div class="field"><label>Tech Stack (comma)</label><input class="input" name="proj_tech" value="{{ p.tech_stack | join(', ') }}"></div>
+          </div>
+          <div class="field" style="margin-bottom:6px;">
+            <label>Bullets (one per line)</label>
+            <textarea class="input" name="proj_bullets" rows="2">{{ p.bullets | join('\n') }}</textarea>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;">Education &amp; Certifications</h2>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" onclick="addEduRow()">+ Education</button>
+          <button type="button" class="btn btn-sm" onclick="addCertRow()">+ Cert</button>
+        </div>
+      </div>
+      <div id="edu-rows">
+        {% for ed in cv.education %}
+        <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+          <div class="grid-3">
+            <div class="field"><label>School</label><input class="input" name="edu_school" value="{{ ed.school }}"></div>
+            <div class="field"><label>Degree</label><input class="input" name="edu_degree" value="{{ ed.degree }}"></div>
+            <div class="field"><label>Field</label><input class="input" name="edu_field" value="{{ ed.field }}"></div>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label>Start</label><input class="input" name="edu_start" value="{{ ed.start_date }}"></div>
+            <div class="field"><label>End</label><input class="input" name="edu_end" value="{{ ed.end_date }}"></div>
+            <div class="field"><label>Details</label><input class="input" name="edu_details" value="{{ ed.details }}"></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+      <div id="cert-rows">
+        {% for c in cv.certifications %}
+        <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+          <div class="grid-3">
+            <div class="field"><label>Certification</label><input class="input" name="cert_name" value="{{ c.name }}"></div>
+            <div class="field"><label>Issuer</label><input class="input" name="cert_issuer" value="{{ c.issuer }}"></div>
+            <div class="field"><label>Date</label><input class="input" name="cert_date" value="{{ c.date }}"></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">Save CV</button>
+    </div>
+  </form>
+
+  <div style="position:sticky;top:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>ATS Preview</strong>
+      {% if cv_row %}
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-sm" hx-get="/cvs/{{ cv_row.id }}/preview?template=classic_ats" hx-target="#cv-preview-box">Classic</button>
+        <button type="button" class="btn btn-sm" hx-get="/cvs/{{ cv_row.id }}/preview?template=modern_clean" hx-target="#cv-preview-box">Modern</button>
+      </div>
+      {% endif %}
+    </div>
+    <div id="cv-preview-box">
+      {% set template = 'classic_ats' %}
+      {% include "cvs/_preview.html" %}
+    </div>
+  </div>
+</div>
+
+<script>
+function addExpRow() {
+  document.getElementById("exp-rows").insertAdjacentHTML("beforeend", `
+    <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <input type="hidden" name="exp_id" value="">
+      <div class="grid-2"><div class="field"><label>Role / Title</label><input class="input" name="exp_role"></div><div class="field"><label>Company</label><input class="input" name="exp_company"></div></div>
+      <div class="grid-3"><div class="field"><label>Location</label><input class="input" name="exp_location"></div><div class="field"><label>Start</label><input class="input" name="exp_start"></div><div class="field"><label>End</label><input class="input" name="exp_end"></div></div>
+      <div class="field" style="margin-bottom:6px;"><label>Impact Bullets (one per line)</label><textarea class="input" name="exp_bullets" rows="3"></textarea></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+    </div>`);
+}
+function addProjRow() {
+  document.getElementById("proj-rows").insertAdjacentHTML("beforeend", `
+    <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <input type="hidden" name="proj_id" value="">
+      <div class="grid-3"><div class="field"><label>Name</label><input class="input" name="proj_name"></div><div class="field"><label>URL</label><input class="input" name="proj_url"></div><div class="field"><label>Tech Stack (comma)</label><input class="input" name="proj_tech"></div></div>
+      <div class="field" style="margin-bottom:6px;"><label>Bullets (one per line)</label><textarea class="input" name="proj_bullets" rows="2"></textarea></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+    </div>`);
+}
+function addEduRow() {
+  document.getElementById("edu-rows").insertAdjacentHTML("beforeend", `
+    <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <div class="grid-3"><div class="field"><label>School</label><input class="input" name="edu_school"></div><div class="field"><label>Degree</label><input class="input" name="edu_degree"></div><div class="field"><label>Field</label><input class="input" name="edu_field"></div></div>
+      <div class="grid-3"><div class="field"><label>Start</label><input class="input" name="edu_start"></div><div class="field"><label>End</label><input class="input" name="edu_end"></div><div class="field"><label>Details</label><input class="input" name="edu_details"></div></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+    </div>`);
+}
+function addCertRow() {
+  document.getElementById("cert-rows").insertAdjacentHTML("beforeend", `
+    <div class="repeater-block" style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">
+      <div class="grid-3"><div class="field"><label>Certification</label><input class="input" name="cert_name"></div><div class="field"><label>Issuer</label><input class="input" name="cert_issuer"></div><div class="field"><label>Date</label><input class="input" name="cert_date"></div></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.repeater-block').remove()">Remove</button>
+    </div>`);
+}
+</script>
+{% endblock %}

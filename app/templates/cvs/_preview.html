@@ -1,0 +1,80 @@
+<div class="cv-paper {% if template == 'modern_clean' %}modern{% endif %}">
+  <h1>{{ cv.basics.full_name or 'Your Name' }}</h1>
+  {% if cv.basics.headline %}<div style="color:#475569;margin-top:2px;">{{ cv.basics.headline }}</div>{% endif %}
+  <div style="color:#64748b;font-size:11.5px;margin-top:4px;">
+    {% set parts = [] %}
+    {% if cv.basics.email %}{% set _ = parts.append(cv.basics.email) %}{% endif %}
+    {% if cv.basics.phone %}{% set _ = parts.append(cv.basics.phone) %}{% endif %}
+    {% if cv.basics.location %}{% set _ = parts.append(cv.basics.location) %}{% endif %}
+    {% for l in cv.basics.links %}{% if l.url %}{% set _ = parts.append((l.label ~ ': ' if l.label else '') ~ l.url) %}{% endif %}{% endfor %}
+    {{ parts | join('  •  ') }}
+  </div>
+
+  {% if cv.summary %}
+  <h2>Summary</h2>
+  <p style="margin:4px 0;">{{ cv.summary }}</p>
+  {% endif %}
+
+  {% if cv.skills %}
+  <h2>Skills</h2>
+  {% for g in cv.skills %}{% if g.items %}
+  <div style="margin:2px 0;"><strong>{{ g.category }}:</strong> {{ g.items | join(', ') }}</div>
+  {% endif %}{% endfor %}
+  {% endif %}
+
+  {% if cv.experience %}
+  <h2>Experience</h2>
+  {% for e in cv.experience %}
+  <div style="margin-bottom:8px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;">
+      <span>{{ e.role }}{% if e.company %} — {{ e.company }}{% endif %}{% if e.location %} ({{ e.location }}){% endif %}</span>
+      <span style="color:#64748b;font-weight:400;white-space:nowrap;">{{ e.start_date }}{% if e.end_date %} – {{ e.end_date }}{% endif %}</span>
+    </div>
+    {% if e.bullets %}
+    <ul style="margin:3px 0 0 18px;padding:0;">
+      {% for b in e.bullets %}<li>{{ b }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if cv.projects %}
+  <h2>Projects</h2>
+  {% for p in cv.projects %}
+  <div style="margin-bottom:7px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;">
+      <span>{{ p.name }}{% if p.tech_stack %} ({{ p.tech_stack | join(', ') }}){% endif %}</span>
+      <span style="color:#64748b;font-weight:400;">{{ p.url }}</span>
+    </div>
+    {% if p.bullets %}
+    <ul style="margin:3px 0 0 18px;padding:0;">
+      {% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if cv.education %}
+  <h2>Education</h2>
+  {% for ed in cv.education %}
+  <div style="margin-bottom:5px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-weight:600;">
+      <span>{{ ed.school }}{% if ed.degree %} — {{ ed.degree }}{% endif %}{% if ed.field %} in {{ ed.field }}{% endif %}</span>
+      <span style="color:#64748b;font-weight:400;">{{ ed.start_date }}{% if ed.end_date %} – {{ ed.end_date }}{% endif %}</span>
+    </div>
+    {% if ed.details %}<div>{{ ed.details }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if cv.certifications %}
+  <h2>Certifications</h2>
+  <ul style="margin:3px 0 0 18px;padding:0;">
+    {% for c in cv.certifications %}
+    <li><strong>{{ c.name }}</strong>{% if c.issuer %} — {{ c.issuer }}{% endif %}{% if c.date %} ({{ c.date }}){% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>

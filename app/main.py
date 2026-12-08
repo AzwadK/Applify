@@ -13,6 +13,7 @@ from app.auth import AuthMiddleware, ensure_owner_password_seeded
 from app.config import Settings, get_settings
 from app.db import create_db_engine, init_db
 from app.routers import auth as auth_router
+from app.routers import cvs as cvs_router
 from app.routers import settings as settings_router
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -62,6 +63,7 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
 
     app.include_router(auth_router.router)
     app.include_router(settings_router.router)
+    app.include_router(cvs_router.router)
     return app
 
 

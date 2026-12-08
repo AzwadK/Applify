@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}CV Manager — Applify{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">CV Manager</h1>
+    <p class="page-subtitle">Maintain structured base CVs by job category. Applify automatically picks the best matching base CV when you click Tailor &amp; Apply.</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" onclick="document.getElementById('import-cv-panel').classList.toggle('hidden-panel')">Import PDF / DOCX / Text</button>
+    <a class="btn btn-primary" href="/cvs/new">+ New Structured CV</a>
+  </div>
+</div>
+
+<style>.hidden-panel { display: none; }</style>
+
+<div id="import-cv-panel" class="card hidden-panel" style="margin-bottom:18px;">
+  <h2 class="card-title">1-Click Import Existing CV</h2>
+  <p class="page-subtitle" style="margin-bottom:12px;">Upload a PDF or Word (.docx) file, or paste your resume text. Your connected AI parses it into clean structured sections.</p>
+  <form method="post" action="/cvs/import" enctype="multipart/form-data">
+    <div class="grid-3">
+      <div class="field">
+        <label>CV Title</label>
+        <input class="input" name="title" placeholder="e.g. Backend Engineer Master" required>
+      </div>
+      <div class="field">
+        <label>Target Category</label>
+        <select class="input" name="category">
+          {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Upload PDF or DOCX</label>
+        <input class="input" type="file" name="cv_file" accept=".pdf,.docx,.txt">
+      </div>
+    </div>
+    <div class="field">
+      <label>Or Paste Resume Text</label>
+      <textarea class="input" name="pasted_text" rows="4" placeholder="Paste resume text here if not uploading a file..."></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Import &amp; Parse CV</button>
+  </form>
+</div>
+
+{% if not cvs %}
+<div class="empty-state">
+  <p style="font-size:15px;font-weight:600;color:var(--text);margin-top:0;">No base CVs yet</p>
+  <p style="margin-bottom:16px;">Create a structured CV or import an existing PDF/DOCX so AI can tailor it for each job.</p>
+  <a class="btn btn-primary" href="/cvs/new">+ Create Your First CV</a>
+</div>
+{% else %}
+<div class="grid-3">
+  {% for item in cvs %}
+  <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;margin-top:0;">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <h3 style="margin:0;font-size:16px;">{{ item.title }}</h3>
+        <span class="badge badge-accent">{{ item.category }}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px;">
+        {% if item.is_global_default %}<span class="badge badge-success">Global Default</span>{% endif %}
+        {% if item.is_default_for_category %}<span class="badge">Default for Category</span>{% endif %}
+      </div>
+      {% set b = item.content_json.get('basics', {}) %}
+      <p style="margin:0;font-size:13px;color:var(--text-secondary);">{{ b.get('full_name') or 'Unnamed' }}{% if b.get('headline') %} · {{ b.get('headline') }}{% endif %}</p>
+      <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">
+        {{ item.content_json.get('experience', []) | length }} roles ·
+        {{ item.content_json.get('projects', []) | length }} projects ·
+        Updated {{ item.updated_at.strftime('%b %d') }}
+      </p>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+      <a class="btn btn-primary btn-sm" href="/cvs/{{ item.id }}/edit">Edit</a>
+      <a class="btn btn-sm" href="/cvs/{{ item.id }}/pdf">PDF</a>
+      <form method="post" action="/cvs/{{ item.id }}/duplicate" style="margin:0;">
+        <button type="submit" class="btn btn-sm">Duplicate</button>
+      </form>
+      <button type="button" class="btn btn-danger btn-sm" hx-delete="/cvs/{{ item.id }}" hx-confirm="Delete '{{ item.title }}'?">Delete</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
