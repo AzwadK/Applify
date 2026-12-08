@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Applify{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body hx-indicator="#global-progress">
+  <div id="global-progress" class="htmx-indicator-bar"></div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/jobs">
+        <span class="brand-mark">A</span>
+        <span>Applify</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-link {% if active_nav == 'jobs' %}active{% endif %}" href="/jobs">Jobs Feed</a>
+        <a class="nav-link {% if active_nav == 'applications' %}active{% endif %}" href="/applications">Applications</a>
+        <a class="nav-link {% if active_nav == 'cvs' %}active{% endif %}" href="/cvs">CV Manager</a>
+        <a class="nav-link {% if active_nav == 'settings' %}active{% endif %}" href="/settings">Connections &amp; Settings</a>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleTheme()" title="Toggle theme">Theme</button>
+        <form method="post" action="/logout" style="margin:0;">
+          <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
+        </form>
+      </div>
+    </aside>
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div id="drawer-root"></div>
+  <div id="modal-root"></div>
+  <div id="toast-container"></div>
+</body>
+</html>

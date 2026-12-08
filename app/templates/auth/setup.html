@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Setup — Applify</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="auth-card">
+      <div class="brand" style="padding:0 0 14px;">
+        <span class="brand-mark">A</span>
+        <span>Applify</span>
+      </div>
+      <h1 class="page-title" style="font-size:19px;">Create your owner password</h1>
+      <p class="page-subtitle" style="margin-bottom:18px;">Protects your CVs, applications, and encrypted AI keys.</p>
+      {% if error %}
+      <div class="alert-error">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="/setup">
+        <div class="field">
+          <label for="password">Password (min 6 characters)</label>
+          <input class="input" id="password" name="password" type="password" required minlength="6" autofocus>
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm password</label>
+          <input class="input" id="confirm_password" name="confirm_password" type="password" required minlength="6">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Start using Applify</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
